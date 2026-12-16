@@ -736,6 +736,8 @@ class Engine:
         created = fnum(p.get("pairCreatedAt"))
         age_h = (now * 1000 - created) / 3.6e6 if created else None
         g = self.gt_cache.get(mint) or {}
+        if g.get("pool") and g.get("pool") != p.get("pairAddress"):
+            g = {}  # unique-buyer counts are per pool; only use them for the same pool
         socials = [s.get("url") for s in ((p.get("info") or {}).get("socials") or []) if isinstance(s, dict) and s.get("url")]
         sites = [s.get("url") for s in ((p.get("info") or {}).get("websites") or []) if isinstance(s, dict) and s.get("url")]
         return {
@@ -948,6 +950,10 @@ class Engine:
     # ---------------- social / narratives ----------------
     def social_scan(self, cands):
         posts = []
+        rd = self.state["health"]["apis"].get("Reddit") or {}
+        if rd.get("fails", 0) >= 3 and self.clock() - self.state.get("reddit_last_try", 0) < 1800:
+            return
+        self.state["reddit_last_try"] = self.clock()
         for sub in ("solana", "SolanaMemeCoins", "memecoins"):
             posts += self.mk.reddit_new(sub)
         if not posts:
@@ -1009,6 +1015,10 @@ class Engine:
         m["sol_price"] = self.sol_price
         m["sol_chg_h1"] = fnum(((sol or {}).get("priceChange") or {}).get("h1"))
         m["sol_chg_h24"] = fnum(((sol or {}).get("priceChange") or {}).get("h24"))
+        if m["sol_chg_h24"] is None:
+            m["sol_chg_h24"] = fnum((jp or {}).get("priceChange24h"))
+        if sol and fnum(sol.get("priceUsd")):
+            m["sol_price_dexscreener"] = fnum(sol.get("priceUsd"))
         liquid = [c for c in cands if c["liq"] >= 50000]
         med_h1 = statistics.median([c["chg_h1"] for c in liquid]) if liquid else None
         med_h24 = statistics.median([c["chg_h24"] for c in liquid]) if liquid else None

@@ -122,9 +122,14 @@ def run_backtest(mk, clock, max_pools=24):
     res = {k: [] for k in variants}
     hold = []
     used = 0
+    skipped = 0
     for p in uniq:
-        cs = mk.gt_ohlcv(p["pool"], 5, 300)
+        cs = [r for r in mk.gt_ohlcv(p["pool"], 5, 300) if all((x or 0) > 0 for x in r[1:5])]
         if len(cs) < 40:
+            continue
+        lo, hi = min(r[3] for r in cs), max(r[2] for r in cs)
+        if hi / lo > 1000:
+            skipped += 1  # broken or launch-phase data (price moved >1000x): unusable
             continue
         used += 1
         # buy-and-hold baseline over the same window (entry at first open)
@@ -136,12 +141,13 @@ def run_backtest(mk, clock, max_pools=24):
     out["Buy and hold (baseline)"] = summarize(hold)
     return {
         "ran_at": __import__("datetime").datetime.fromtimestamp(clock(), __import__("datetime").timezone.utc).isoformat(timespec="seconds"),
-        "pools_tested": used, "candle": "5 min, up to 300 candles (~25h) per pool",
+        "pools_tested": used, "pools_skipped_bad_data": skipped, "candle": "5 min, up to 300 candles (~25h) per pool",
         "results": out,
         "caveats": [
             "Survivorship bias: sampled pools are trending or new right now, so dead tokens are missing. Expect real results to be worse.",
             "Candles only: buy/sell counts, unique buyers and contract checks are not in the history, so EARLY and ATTN are untested and MOMO/DIP are simplified.",
             "Flat 2.5% round-trip cost; fills at next candle open; stop assumed to hit before take-profit inside a candle.",
+            "Buy-and-hold baseline is dominated by a few huge winners, so compare medians, not averages.",
             "Parameters were fixed before the test and not tuned on it. A few dozen trades is not statistically meaningful.",
         ],
     }
