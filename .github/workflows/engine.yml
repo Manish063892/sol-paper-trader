@@ -1,0 +1,51 @@
+name: paper-trader
+
+# Paper trading only. This job never signs or sends a transaction and holds no keys.
+# Each run loops for ~5h45m, then hands off. The cron keeps one run queued so the
+# next one starts as soon as the current one ends (concurrency group below).
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paper-trader
+  cancel-in-progress: false
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare data branch
+        run: |
+          git config --global user.name "paper-trader-bot"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch --depth=20 origin data
+            git worktree add -B data data origin/data
+          else
+            git worktree add --detach data
+            cd data
+            git checkout --orphan data
+            git rm -rfq . || true
+            git clean -fdq
+          fi
+
+      - name: Check whether the experiment already finished
+        id: done
+        run: |
+          if [ -f data/state.json ] && python3 -c "import json,sys; sys.exit(0 if json.load(open('data/state.json'))['experiment']['status']=='finished' else 1)"; then
+            echo "finished=true" >> "$GITHUB_OUTPUT"
+            echo "Experiment finished. Disable this workflow in the Actions tab to stop these short runs."
+          fi
+
+      - name: Run engine
+        if: steps.done.outputs.finished != 'true'
+        run: python3 -u engine/engine.py --data-dir data --run-seconds 20400
