@@ -1,1 +1,2 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-17T00:05:15+00:00,BUY,BROKBTC,FipaxjcrHW4JAXmVua6coN8F9qfNsTCBDoGNRTCepump,ATTN,24339.674271,0.00074651779631261,18.2,0.03,0.731,Jupiter quote (simulated fill; 1% latency haircut),,Paid DexScreener promotion/profile AND real activity: +5% 1h; volume 1.4x pace; 3.95 buys per sell.
