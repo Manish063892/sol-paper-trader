@@ -1,3 +1,4 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-17T00:31:06+00:00,SELL,BROKBTC,FipaxjcrHW4JAXmVua6coN8F9qfNsTCBDoGNRTCepump,ATTN,24339.674271,0.0006372009936055263,15.5093,0.03,4.77,Jupiter quote (simulated fill; 1% latency haircut),-2.6907,Stop hit at 0.0006509 (stop 0.000652715; -15.2% from entry)
 2026-12-17T00:17:17+00:00,BUY,PINO,6d9fD5SxvN4DAG4SHQD8pebm8TM6XeSbYezPDjdapump,DIP,8021.686189,0.0023872786281250026,19.18,0.03,1.439,Jupiter quote (simulated fill; 1% latency haircut),,Uptrend (+77% 24h; +37% 6h) dipped -8% in 1h; bouncing +1.9% in 5m with 1.29 buys per sell.
 2026-12-17T00:05:15+00:00,BUY,BROKBTC,FipaxjcrHW4JAXmVua6coN8F9qfNsTCBDoGNRTCepump,ATTN,24339.674271,0.00074651779631261,18.2,0.03,0.731,Jupiter quote (simulated fill; 1% latency haircut),,Paid DexScreener promotion/profile AND real activity: +5% 1h; volume 1.4x pace; 3.95 buys per sell.
