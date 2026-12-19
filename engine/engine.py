@@ -929,7 +929,7 @@ class Engine:
                                   "amount": x.get("totalAmount") or x.get("amount"), "desc": (x.get("description") or "")[:160],
                                   "links": [l.get("url") for l in (x.get("links") or []) if isinstance(l, dict)][:4]})
         att_mints = {a["mint"] for a in attention}
-        for kind, pages in (("trending_pools", 3), ("new_pools", 2), ("top_volume", 2)):
+        for kind, pages in (("trending_pools", 5), ("new_pools", 2), ("top_volume", 5)):
             for pg in range(1, pages + 1):
                 for g in self.mk.gt_pools(kind, pg):
                     add(g["mint"], g["source"])
@@ -1222,6 +1222,9 @@ class Engine:
         s = self.state
         exp = s["experiment"]
         if exp.get("phase", 1) >= 2:
+            p2 = exp.get("phase2_start_ts") or 0
+            s["health"]["interruptions"] = [i for i in s["health"].get("interruptions", [])
+                                            if not (i.get("minutes", 0) > 600 and i.get("from", "") < (exp.get("phase2_start") or "") <= i.get("to", ""))]
             self.ensure_versions()
             return
         if exp.get("status") != "finished" and s.get("trades"):
@@ -1243,6 +1246,7 @@ class Engine:
         p["loss_streak"] = 0
         p["pause_until"] = None
         s["health"]["status"] = "running"
+        s["health"]["last_loop_ts"] = t  # the pause between phases is not a monitoring gap
         # phase-1 versions, closed
         for fam in ("MOMO", "EARLY", "DIP", "ATTN"):
             rets = [c["pnl_pct"] for c in reversed(closed) if c["strategy"] == fam]
