@@ -152,6 +152,9 @@ JUDGE_TEXT = ("Each version is judged only on its own closed trades, after all c
               "still hasn't shown an edge. An edge candidate must then stay profitable over 50 fresh trades to count as "
               "confirmed (on paper). When a version retires, the next pre-written version of that strategy starts from zero.")
 
+NOT_MEME = {"WBTC", "WETH", "CBBTC", "ZEC", "USDG", "USD1", "PYUSD", "USDC", "USDT", "USDS", "USDE", "FDUSD", "EURC",
+            "JITOSOL", "MSOL", "BSOL", "JUPSOL", "INF", "JUP", "RAY", "PYTH", "JTO", "ORCA", "HNT", "RENDER", "W", "DRIFT", "KMNO", "TNSR", "CASH"}
+
 UA = "sol-paper-trader/1.0 (paper trading research bot)"
 
 
@@ -1034,6 +1037,8 @@ class Engine:
 
     def hard_filters(self, c):
         r = []
+        if self.not_meme(c):
+            r.append("Stablecoin, wrapped or major token: not a memecoin")
         if c["price"] is None:
             r.append("No USD price")
         if c["age_h"] is None or c["age_h"] < 0.25:
@@ -1388,8 +1393,18 @@ class Engine:
                                     "items": items, "checked": "2026-12-19"}
 
     # ---------------- micro trades ----------------
+    @staticmethod
+    def not_meme(c):
+        sym = (c.get("symbol") or "").upper().lstrip("$")
+        if sym in NOT_MEME:
+            return True
+        pr = c.get("price") or 0
+        return 0.97 <= pr <= 1.03 and abs(c.get("chg_h24") or 0) < 2  # looks like a stablecoin
+
     def micro_filters(self, c):
         r = []
+        if self.not_meme(c):
+            r.append("Stablecoin, wrapped or major token: not a memecoin")
         if c["price"] is None:
             r.append("No price")
         if c["age_h"] is None or c["age_h"] < 1:
@@ -1401,8 +1416,8 @@ class Engine:
         if c["mcap"] and c["liq"] and c["liq"] / c["mcap"] < 0.03:
             r.append("Thin liquidity vs market cap")
         txh1 = c["buys_h1"] + c["sells_h1"]
-        if txh1 < 300:
-            r.append("Under 300 trades in 1h")
+        if txh1 < 150:
+            r.append("Under 150 trades in 1h")
         if c["buyers_h1"] and txh1 / max(c["buyers_h1"], 1) > 7:
             r.append("Likely bot or wash trading")
         if c["liq"] and c["vol_h1"] / c["liq"] > 12:
