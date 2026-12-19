@@ -941,7 +941,7 @@ class Engine:
         for pos in self.state["positions"]:
             add(pos["mint"], "held")
 
-        mints = list(sources.keys())[:240]
+        mints = list(sources.keys())[:420]
         pairs = self.mk.ds_pairs_for(mints)
         self.ds_cache.update(pairs)
         self.state["health"]["last_discovery"] = iso(now)
