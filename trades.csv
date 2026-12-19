@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-19T13:56:44+00:00,SELL,CBUCKS,DtcicPCKTKeAh7TDEzTym3hXeoHAoMiBdYJhMYxZpump,BURST,4587.260276,0.003128365171494287,14.3506,0.1318,1.655,Phantom swap via Pump.fun Amm > BisonFi: live quote after 4.7s delay,-0.1357,Time stop: 12 min held; +2.3%
 2026-12-19T13:56:17+00:00,BUY,TWO,7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump,VOLSPIKE,6685.240341,0.0021644696768587175,14.4884,0.1414,0.0,Phantom swap via Meteora DLMM: live quote after 3.6s delay,,5-min volume 4.3x its 6-hour pace while price moved only +2.0% in 3 min; 1.31 buys per sell.
 2026-12-19T13:53:06+00:00,SELL,three,FeMbDoX7R1Psc4GEcvJdsbNbZA3bfztcyDCatJVJpump,TREND,14757.457183,0.001021916916534548,15.0809,0.0845,1.734,pump.fun app swap via Pump.fun Amm: live quote after 5.5s delay,0.6046,Take-profit at +11.6%
 2026-12-19T13:50:58+00:00,BUY,Punch,NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump,BURST,13267.260305,0.0010891472442347532,14.4563,0.1291,1.821,Phantom swap via Whirlpool: live quote after 3.6s delay,,3-min push +1.8% and still rising (+1.8% in 1 min); 1.40 buys per sell; 5-min volume 4.4x the hour's pace.
