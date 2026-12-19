@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-19T09:37:26+00:00,SELL,mihao,4CxjZyMNoF1p6eXHXHv1TWpS2X47CuUmLwtGe18spump,VOLSPIKE,3615.273057,0.0039276272330072805,14.1994,0.1742,0.0,Phantom swap via Meteora DLMM: live quote after 5.4s delay,-0.2774,Time stop: 11 min held; -0.5%
 2026-12-19T09:25:51+00:00,BUY,mihao,4CxjZyMNoF1p6eXHXHv1TWpS2X47CuUmLwtGe18spump,VOLSPIKE,3615.273057,0.004002463927557583,14.4769,0.1299,0.108,Phantom swap via Meteora DLMM: live quote after 2.0s delay,,5-min volume 4.3x its 6-hour pace while price moved only +0.1% in 3 min; 4.71 buys per sell.
 2026-12-19T08:56:48+00:00,SELL,TWO,7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump,BURST,5692.533556,0.0025038075139885364,14.253,0.1286,0.37,Phantom swap via Whirlpool: live quote after 2.3s delay,-0.2233,Time stop: 12 min held; -0.4%
 2026-12-19T08:56:37+00:00,SELL,three,FeMbDoX7R1Psc4GEcvJdsbNbZA3bfztcyDCatJVJpump,TREND,22890.723114,0.0006348786480498564,14.5328,0.0721,0.0,pump.fun app swap via Pump.fun Amm: live quote after 4.6s delay,0.0665,Stop hit at 0.0006362 (stop 0.0006368025; +1.1% from entry)
