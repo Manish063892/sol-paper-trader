@@ -335,7 +335,10 @@ class Market:
 
     # --- GeckoTerminal ---
     def gt_pools(self, kind="trending_pools", page=1):
-        d = self.http.get(f"https://api.geckoterminal.com/api/v2/networks/solana/{kind}?page={page}")
+        if kind == "top_volume":
+            d = self.http.get(f"https://api.geckoterminal.com/api/v2/networks/solana/pools?page={page}&sort=h24_volume_usd_desc")
+        else:
+            d = self.http.get(f"https://api.geckoterminal.com/api/v2/networks/solana/{kind}?page={page}")
         out = []
         for item in (d or {}).get("data", []) or []:
             a = item.get("attributes") or {}
@@ -926,7 +929,7 @@ class Engine:
                                   "amount": x.get("totalAmount") or x.get("amount"), "desc": (x.get("description") or "")[:160],
                                   "links": [l.get("url") for l in (x.get("links") or []) if isinstance(l, dict)][:4]})
         att_mints = {a["mint"] for a in attention}
-        for kind, pages in (("trending_pools", 2), ("new_pools", 2)):
+        for kind, pages in (("trending_pools", 3), ("new_pools", 2), ("top_volume", 2)):
             for pg in range(1, pages + 1):
                 for g in self.mk.gt_pools(kind, pg):
                     add(g["mint"], g["source"])
@@ -1369,7 +1372,7 @@ class Engine:
             {"item": "Pool / bonding-curve fee", "value": "Inside the live Jupiter quote for the actual route (PumpSwap 0.30-1.25%, Raydium/Meteora pool fees, pump.fun curve 1.25%)", "source": "Pump.fun fee schedule; Jupiter quote API"},
             {"item": "Price impact", "value": "From the live Jupiter quote for the exact position size", "source": "Jupiter quote API"},
             {"item": "Solana base fee", "value": f"{BASE_FEE_LAMPORTS:,} lamports per swap (${BASE_FEE_LAMPORTS/1e9*sp:.4f})", "source": "Solana docs"},
-            {"item": "Priority fee", "value": f"75th percentile of what others recently paid on that pool x {SWAP_CU_LIMIT:,} compute units, kept between {PRIORITY_FLOOR_SOL} and {PRIORITY_CAP_SOL} SOL (fallback {PRIORITY_FALLBACK_SOL} SOL)" + (f". Last: {last.get('sol')} SOL" if last else ""), "source": "Solana RPC getRecentPrioritizationFees"},
+            {"item": "Priority fee", "value": f"Recent fees on that pool (75th percentile of the lowest fee that got into each recent block) x {SWAP_CU_LIMIT:,} compute units, kept between {PRIORITY_FLOOR_SOL} and {PRIORITY_CAP_SOL} SOL (fallback {PRIORITY_FALLBACK_SOL} SOL)" + (f". Last: {last.get('sol')} SOL" if last else ""), "source": "Solana RPC getRecentPrioritizationFees"},
             {"item": "Execution delay", "value": f"{DELAY_RANGE[0]:.0f}-{DELAY_RANGE[1]:.0f} s between decision and landing; the fill uses a fresh quote taken after the delay", "source": "Model"},
             {"item": "Slippage limit", "value": f"Buy {SLIP_BUY*100:.0f}%, sell {SLIP_SELL*100:.0f}%, stop-loss {SLIP_STOP*100:.0f}%. If the price moves further during the delay, the transaction fails and the network fee is still paid", "source": "Model (typical wallet settings)"},
             {"item": "Dropped transactions", "value": f"{DROP_RATE*100:.0f}% never land (no fee). Buys are skipped, sells retry on the next check", "source": "Model"},
