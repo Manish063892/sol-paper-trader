@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-19T08:34:44+00:00,SELL,neet,Ce2gx9KGXJ6C9Mp5b5x1sn9Mg87JwEbrQby4Zqo3pump,VOLSPIKE,654.77353,0.02180050455616163,14.2744,0.1288,0.049,Phantom swap via Raydium CLMM: live quote after 5.4s delay,-0.2119,Time stop: 10 min held; -0.5%
 2026-12-19T08:24:33+00:00,BUY,neet,Ce2gx9KGXJ6C9Mp5b5x1sn9Mg87JwEbrQby4Zqo3pump,VOLSPIKE,654.77353,0.022114516449173324,14.4863,0.0715,0.081,pump.fun app swap via Pump.fun Amm: live quote after 4.1s delay,,5-min volume 3.9x its 6-hour pace while price moved only -1.0% in 3 min; 12.00 buys per sell.
 2026-12-19T07:47:21+00:00,SELL,CATE,Ai66LHZG9MCzg1WKdawwqduVAXpNDUuV8M3uyq5ppump,VOLSPIKE,736.609568,0.019308448089543188,14.2228,0.1283,0.335,Phantom swap via Meteora DLMM: live quote after 2.0s delay,-0.2848,Time stop: 10 min held; -0.2%
 2026-12-19T07:44:10+00:00,SELL,mihao,4CxjZyMNoF1p6eXHXHv1TWpS2X47CuUmLwtGe18spump,VOLSPIKE,3501.753281,0.004076325000203475,14.2743,0.1288,0.603,Phantom swap via Meteora DLMM: live quote after 4.6s delay,-0.242,Time stop: 10 min held; -0.1%
