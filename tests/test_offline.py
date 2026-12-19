@@ -76,7 +76,7 @@ def main():
     exp = eng.state["experiment"]
     assert exp["phase"] == 2 and exp["status"] == "running" and exp["end_ts"] is None, exp
     assert eng.state["versions"]["EARLY v1"]["status"] == "retired"
-    assert eng.active_version("BURST")["id"] == "BURST v1" and eng.active_version("MOMO")["id"] == "MOMO v2"
+    assert eng.active_version("BURST")["id"] == "BURST v1" and eng.active_version("MOMO") is None and eng.active_version("TREND")
     print("migrated:", sorted(eng.state["versions"]))
 
     eng.refresh_sol()
@@ -98,7 +98,7 @@ def main():
     buy = eng.state["trades"][0]
     print("entered", pos["version"], "cost", round(pos["cost_usd"], 3), "phantom fee", buy["phantom_fee_usd"], "network fee", buy["network_fee_usd"],
           "delay", buy["delay_s"], "route", buy["route"], "rent locked", round(p["rent_locked_usd"], 3))
-    assert 10 <= pos["cost_usd"] <= 15.5 and buy["phantom_fee_usd"] > 0.08 and p["rent_locked_usd"] > 0
+    assert 12 <= pos["cost_usd"] <= 18.5 and buy["phantom_fee_usd"] > 0.08 and p["rent_locked_usd"] > 0
 
     # take profit
     price["v"] *= 1.09
@@ -108,7 +108,7 @@ def main():
     print("closed", c["version"], c["exit_reason"], "pnl", c["pnl_usd"], c["pnl_pct"], "%")
     eng.equity()
     assert abs(p["cash"] - p["equity"]) < 1e-3 and p["rent_locked_usd"] < 1e-9, (p["cash"], p["equity"], p["rent_locked_usd"])
-    assert eng.state["versions"]["BURST v1"]["stats"]["n"] == 1
+    assert eng.state["versions"][pos["version"]]["stats"]["n"] == 1
 
     # failed buy: price jumps 6% during the delay (beyond the 3% limit) -> fee paid, no position
     before_fail = p.get("failed_tx", 0)

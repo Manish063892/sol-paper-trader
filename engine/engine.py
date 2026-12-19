@@ -46,7 +46,9 @@ COMMIT_EVERY_SEC = 300       # push state for the dashboard
 #  * Pump.fun fee schedule (via BloFin, CryptoBriefing): bonding curve 1.25% (0.95% protocol +
 #    0.30% creator); 0.45% app/web platform fee since Oct 17, 2026; PumpSwap pool fee
 #    0.30%-1.25% by market cap. Pool / curve fees are inside the Jupiter quote's output.
-PHANTOM_FEE = 0.0085         # charged on every simulated swap, buy and sell
+PHANTOM_FEE = 0.0085         # Phantom's fee on a swap, buy and sell
+PUMPFUN_APP_FEE = 0.0045     # pump.fun app/web platform fee (since Oct 17, 2026), used when the best route is pump.fun's own pool
+PUMP_LABELS = {"Pump.fun Amm", "Pump.fun"}
 BASE_FEE_LAMPORTS = 5000     # one signature
 SWAP_CU_LIMIT = 300000       # compute-unit limit a wallet typically requests for a routed swap
 PRIORITY_FLOOR_SOL = 0.0001  # wallets' "auto" priority fee rarely goes lower on busy memecoin pools
@@ -94,8 +96,8 @@ STRATEGIES = {
 # ----------------------------------------------------------------------------
 # Micro trades and strategy versions (pre-registered; the engine never invents new rules)
 # ----------------------------------------------------------------------------
-MICRO = {"max_open": 6, "frac": 0.04, "min_usd": 10.0, "max_usd": 15.0, "max_liq_frac": 0.01}
-MICRO_COOLDOWN_MIN = 20
+MICRO = {"max_open": 8, "frac": 0.05, "min_usd": 12.0, "max_usd": 18.0, "max_liq_frac": 0.008, "min_liq": 60000}
+MICRO_COOLDOWN_MIN = 10
 
 
 def _mx(stop, tp, arm, trail, minutes):
@@ -113,37 +115,48 @@ VERSIONS = {
              "note": "Same rules as v1; v2 starts with realistic Phantom fills."}],
     "ATTN": [{"v": 2, "kind": "swing", "exits": EXITS["default"], "entry": {},
               "note": "Same rules as v1; v2 starts with realistic Phantom fills."}],
-    # micro strategies: small size, minutes-long holds
+    # micro strategies (set 2, Dec 19): more frequent entries on liquid pools, trailing exits to lock in small wins
     "BURST": [
-        {"v": 1, "kind": "micro", "exits": _mx(0.05, 0.08, 0.05, 0.03, 15),
-         "entry": {"r3": [0.02, 0.08], "r1": 0.003, "bs": 1.4, "volx": 2.0, "h1": [0, 40]},
-         "note": "Buy a fresh 3-minute push (+2% to +8%) that is still rising, with buyers outnumbering sellers 1.4:1 and 5-minute volume at 2x the hour's pace. Take profit +8%, stop -5%, trail 3% after +5%, out after 15 min."},
-        {"v": 2, "kind": "micro", "exits": _mx(0.06, 0.12, 0.07, 0.04, 25),
-         "entry": {"r3": [0.02, 0.10], "r1": 0.005, "bs": 1.8, "volx": 3.0, "h1": [0, 60]},
-         "note": "Stricter push (1.8 buys per sell, 3x volume) with wider exits: +12% / -6%, trail 4% after +7%, out after 25 min."},
+        {"v": 1, "kind": "micro", "exits": _mx(0.05, 0.07, 0.035, 0.025, 12),
+         "entry": {"r3": [0.015, 0.08], "r1": 0.002, "bs": 1.2, "volx": 1.5, "h1": [-10, 60]},
+         "note": "Fresh 3-minute push (+1.5% to +8%) still rising, buyers ahead 1.2:1, 5-minute volume 1.5x the hour's pace. Take profit +7%, stop -5%, trail 2.5% once +3.5%, out after 12 min."},
+        {"v": 2, "kind": "micro", "exits": _mx(0.06, 0.10, 0.05, 0.035, 20),
+         "entry": {"r3": [0.02, 0.10], "r1": 0.004, "bs": 1.5, "volx": 2.5, "h1": [0, 60]},
+         "note": "Stronger push (1.5 buys per sell, 2.5x volume), wider exits: +10% / -6%, trail 3.5% once +5%, out after 20 min."},
     ],
     "PULLBACK": [
-        {"v": 1, "kind": "micro", "exits": _mx(0.05, 0.06, 0.04, 0.03, 20),
-         "entry": {"h1": [10, 80], "dd": [0.04, 0.10], "r1": 0.003, "bs": 1.1},
-         "note": "Coin up 10-80% this hour pulls back 4-10% from its 10-minute high, then ticks up again with buyers in charge. +6% / -5%, trail 3% after +4%, out after 20 min."},
-        {"v": 2, "kind": "micro", "exits": _mx(0.06, 0.09, 0.05, 0.035, 30),
-         "entry": {"h1": [15, 80], "dd": [0.06, 0.14], "r1": 0.005, "bs": 1.2},
-         "note": "Deeper pullback (6-14%) in a stronger hour, wider exits: +9% / -6%, out after 30 min."},
+        {"v": 1, "kind": "micro", "exits": _mx(0.05, 0.06, 0.03, 0.02, 15),
+         "entry": {"h1": [5, 80], "dd": [0.03, 0.10], "r1": 0.002, "bs": 1.0},
+         "note": "Coin up 5-80% this hour dips 3-10% from its 10-minute high, then ticks up. +6% / -5%, trail 2% once +3%, out after 15 min."},
+        {"v": 2, "kind": "micro", "exits": _mx(0.06, 0.09, 0.045, 0.03, 25),
+         "entry": {"h1": [10, 80], "dd": [0.05, 0.14], "r1": 0.004, "bs": 1.15},
+         "note": "Deeper dip (5-14%) in a stronger hour, wider exits: +9% / -6%, out after 25 min."},
     ],
     "VOLSPIKE": [
-        {"v": 1, "kind": "micro", "exits": _mx(0.04, 0.07, 0.04, 0.025, 10),
-         "entry": {"volx6": 4.0, "flat3": 0.02, "bs": 1.5},
-         "note": "5-minute volume at 4x its 6-hour pace while price has barely moved (under 2% in 3 min) and buyers lead 1.5:1. +7% / -4%, out after 10 min."},
-        {"v": 2, "kind": "micro", "exits": _mx(0.05, 0.10, 0.05, 0.03, 15),
-         "entry": {"volx6": 6.0, "flat3": 0.015, "bs": 2.0},
-         "note": "Bigger spike (6x) with 2 buys per sell, wider exits: +10% / -5%, out after 15 min."},
+        {"v": 1, "kind": "micro", "exits": _mx(0.045, 0.06, 0.03, 0.02, 10),
+         "entry": {"volx6": 3.0, "flat3": 0.025, "bs": 1.3},
+         "note": "5-minute volume 3x its 6-hour pace while price has moved under 2.5% in 3 min, buyers ahead 1.3:1. +6% / -4.5%, trail 2% once +3%, out after 10 min."},
+        {"v": 2, "kind": "micro", "exits": _mx(0.05, 0.09, 0.045, 0.03, 15),
+         "entry": {"volx6": 5.0, "flat3": 0.02, "bs": 1.7},
+         "note": "Bigger spike (5x, 1.7 buys per sell), wider exits: +9% / -5%, out after 15 min."},
+    ],
+    "TREND": [
+        {"v": 1, "kind": "micro", "exits": _mx(0.04, 0.05, 0.025, 0.015, 15),
+         "entry": {"h1": [3, 40], "h6": 0, "r3": [0.005, 0.03], "r1": 0.0, "bs": 1.15},
+         "note": "Steady climber (up 3-40% this hour, up over 6 h) rising gently over 3 min with buyers ahead 1.15:1. +5% / -4%, trail 1.5% once +2.5%, out after 15 min."},
+        {"v": 2, "kind": "micro", "exits": _mx(0.05, 0.08, 0.04, 0.025, 25),
+         "entry": {"h1": [5, 40], "h6": 5, "r3": [0.01, 0.04], "r1": 0.002, "bs": 1.3},
+         "note": "Stronger climber (6 h above +5%), wider exits: +8% / -5%, out after 25 min."},
     ],
 }
 MICRO_DESC = {
     "BURST": "Micro: ride a fresh 3-minute push that is still accelerating.",
     "PULLBACK": "Micro: buy a short pullback inside a strong hourly move once it turns back up.",
     "VOLSPIKE": "Micro: a sudden volume spike before price has moved.",
+    "TREND": "Micro: join a steady climber on a gentle push, exit fast.",
 }
+SWING_PAUSE_NOTE = ("Paused Dec 19: Manish asked for many small trades and as few losses as possible; slow swing trades "
+                    "gapped through their stops for the biggest losses so far.")
 JUDGE = {"min_trades": 50, "early_trades": 20, "max_trades": 150, "confirm_trades": 50}
 JUDGE_TEXT = ("Each version is judged only on its own closed trades, after all costs. "
               "It needs 50 trades before any verdict. Retired early if, after 20 trades, even the optimistic end of its "
@@ -616,6 +629,18 @@ class Engine:
                 labels.append(lab)
         return " > ".join(labels) or "Jupiter route"
 
+    def _venue(self, mint, q):
+        """Cheapest of the two apps Manish named: pump.fun's app when the best route is pump.fun's own
+        pool for a pump.fun coin, otherwise Phantom's in-app swap."""
+        labels = set()
+        for r in (q or {}).get("routePlan") or []:
+            lab = ((r or {}).get("swapInfo") or {}).get("label")
+            if lab:
+                labels.add(lab)
+        if mint.endswith("pump") and labels and labels <= PUMP_LABELS:
+            return PUMPFUN_APP_FEE, "pump.fun app"
+        return PHANTOM_FEE, "Phantom"
+
     def _land(self, kind):
         """Wait the execution delay, then decide whether the transaction landed at all."""
         delay = self.rng.uniform(*DELAY_RANGE)
@@ -647,12 +672,13 @@ class Engine:
             return None
         fee_sol, fee_note = self.network_fee(cand.get("pair"))
         fee_usd = fee_sol * self.sol_price
-        phantom_usd = usd * PHANTOM_FEE
-        lamports = (usd - phantom_usd) / self.sol_price * 1e9
+        lamports = usd / self.sol_price * 1e9
         q0 = self.mk.jup_quote(SOL_MINT, mint, lamports, slippage_bps=int(SLIP_BUY * 1e4))
         if not q0:
             self.last_fail = "No Jupiter route for this swap"
             return None
+        rate, venue = self._venue(mint, q0)
+        phantom_usd = usd * rate
         out0 = int(q0["outAmount"]) / (10 ** dec)
         delay, dropped = self._land("BUY")
         if dropped:
@@ -666,7 +692,7 @@ class Engine:
             self._failed_tx("BUY", cand["symbol"], f"price moved {(-move)*100:.1f}% against us in {delay:.1f}s, past the {SLIP_BUY*100:.0f}% slippage limit", fee_usd)
             self.last_fail = "Slippage limit exceeded"
             return None
-        qty = out1
+        qty = out1 * (1 - rate)   # the app fee comes off the amount swapped
         impact = abs(fnum(q1.get("priceImpactPct"), 0)) * 100
         new_ata = not any(x["mint"] == mint for x in self.state["positions"])
         rent_usd = ATA_RENT_SOL * self.sol_price if new_ata else 0.0
@@ -674,8 +700,8 @@ class Engine:
         return {"qty": qty, "price": usd / qty, "spend": usd + fee_usd, "fee": phantom_usd + fee_usd,
                 "phantom_fee": phantom_usd, "network_fee": fee_usd, "fee_note": fee_note, "rent_usd": rent_usd,
                 "impact_pct": round(impact, 3), "delay_s": round(delay, 1), "quote_move_pct": round(move * 100, 2),
-                "slip_cost": max(0.0, (usd - phantom_usd) - mid_cost), "route": self._route(q1),
-                "method": f"Phantom swap via {self._route(q1)}: live Jupiter quote after {delay:.1f}s delay"}
+                "slip_cost": max(0.0, (usd - phantom_usd) - mid_cost), "route": self._route(q1), "venue": venue,
+                "method": f"{venue} swap via {self._route(q1)}: live quote after {delay:.1f}s delay"}
 
     def quote_sell(self, mint, qty, pool=None):
         """What selling qty now would return after Phantom + network fees (valuation, no delay)."""
@@ -687,7 +713,8 @@ class Engine:
             return None
         gross = int(q["outAmount"]) / 1e9 * self.sol_price
         fee_sol = (self.prio_cache.get(pool) or (0, PRIORITY_FALLBACK_SOL))[1] if pool else PRIORITY_FALLBACK_SOL
-        net = gross * (1 - PHANTOM_FEE) - (BASE_FEE_LAMPORTS / 1e9 + max(PRIORITY_FLOOR_SOL, fee_sol)) * self.sol_price
+        rate, _ = self._venue(mint, q)
+        net = gross * (1 - rate) - (BASE_FEE_LAMPORTS / 1e9 + max(PRIORITY_FLOOR_SOL, fee_sol)) * self.sol_price
         return {"usd": max(net, 0.0), "gross": gross, "impact_pct": round(abs(fnum(q.get("priceImpactPct"), 0)) * 100, 3), "q": q}
 
     def sim_sell(self, pos, qty, urgent):
@@ -712,13 +739,14 @@ class Engine:
             self._failed_tx("SELL", pos["symbol"], f"price fell {(-move)*100:.1f}% in {delay:.1f}s, past the {tol*100:.0f}% slippage limit; will retry", fee_usd)
             return None
         gross = o1 / 1e9 * self.sol_price
-        phantom_usd = gross * PHANTOM_FEE
+        rate, venue = self._venue(mint, q1)
+        phantom_usd = gross * rate
         usd = gross - phantom_usd - fee_usd
         return {"usd": max(usd, 0.0), "gross": gross, "price": max(usd, 0) / qty, "fee": phantom_usd + fee_usd,
                 "phantom_fee": phantom_usd, "network_fee": fee_usd, "fee_note": fee_note,
                 "impact_pct": round(abs(fnum(q1.get("priceImpactPct"), 0)) * 100, 3), "delay_s": round(delay, 1),
-                "quote_move_pct": round(move * 100, 2), "route": self._route(q1),
-                "method": f"Phantom swap via {self._route(q1)}: live Jupiter quote after {delay:.1f}s delay"}
+                "quote_move_pct": round(move * 100, 2), "route": self._route(q1), "venue": venue,
+                "method": f"{venue} swap via {self._route(q1)}: live quote after {delay:.1f}s delay"}
 
     def record_trade(self, **kw):
         self.state["seq"] += 1
@@ -771,7 +799,7 @@ class Engine:
                           qty=round(fill["qty"], 6), price_usd=fill["price"], usd=round(fill["spend"], 4), fee_usd=round(fill["fee"], 4),
                           phantom_fee_usd=round(fill["phantom_fee"], 4), network_fee_usd=round(fill["network_fee"], 5),
                           impact_pct=fill["impact_pct"], delay_s=fill["delay_s"], quote_move_pct=fill["quote_move_pct"],
-                          route=fill["route"], method=fill["method"], reason=reason, url=cand["url"])
+                          route=fill["route"], venue=fill["venue"], method=fill["method"], reason=reason, url=cand["url"])
         self.alert("buy", f"Simulated BUY {cand['symbol']} ${fill['spend']:.2f} via {version} (score {score}). {reason}", "trade", cand["url"])
         cand["status"] = "held"
         return True
@@ -804,7 +832,7 @@ class Engine:
                           version=pos.get("version"), kind=pos.get("kind"), qty=round(qty, 6), price_usd=f["price"], usd=round(f["usd"], 4),
                           fee_usd=round(f["fee"], 4), phantom_fee_usd=round(f["phantom_fee"], 4), network_fee_usd=round(f["network_fee"], 5),
                           impact_pct=f["impact_pct"], delay_s=f["delay_s"], quote_move_pct=f["quote_move_pct"], route=f["route"],
-                          method=f["method"], reason=reason, pnl_usd=round(pnl, 4), exit_kind=kind, url=pos["url"])
+                          venue=f["venue"], method=f["method"], reason=reason, pnl_usd=round(pnl, 4), exit_kind=kind, url=pos["url"])
         self.alert(kind if kind in ("stop_loss", "take_profit") else "sell",
                    f"Simulated SELL {pos['symbol']} {int(frac*100) if frac < 1 else 100}% for ${f['usd']:.2f} (P&L ${pnl:+.2f}). {reason}", "trade", pos["url"])
         if pos["remaining_qty"] <= 1e-12 or frac >= 1:
@@ -1266,13 +1294,26 @@ class Engine:
 
     def ensure_versions(self):
         s = self.state
+        for vid, v in s["versions"].items():
+            spec = next((x for x in VERSIONS.get(v["family"], []) if x["v"] == v["v"]), None)
+            if spec and v["status"] == "active" and not v.get("rets") and v["kind"] == "micro":
+                v.update({"exits": spec["exits"], "entry": spec["entry"], "note": spec["note"]})
+        if not s.get("swing_paused"):
+            s["swing_paused"] = iso(self.clock())
+            for fam in ("MOMO", "EARLY", "DIP", "ATTN"):
+                for v in s["versions"].values():
+                    if v["family"] == fam and v["status"] in ("active", "edge candidate"):
+                        v["status"] = "retired"
+                        v["ended"] = iso(self.clock())
+                        v["verdict"] = SWING_PAUSE_NOTE
+            self.alert("strategy", "Swing strategies paused: focusing on many small trades on liquid coins, with lower costs where pump.fun's app is cheaper than Phantom.")
         for fam, vers in VERSIONS.items():
             st = s["strategies"].setdefault(fam, {"enabled": True, "size_mult": 1.0})
             st["desc"] = STRATEGIES.get(fam) or MICRO_DESC.get(fam)
             st["kind"] = vers[0]["kind"]
             st["size_mult"] = 1.0
             fam_versions = [v for v in s["versions"].values() if v["family"] == fam and v["v"] >= vers[0]["v"]]
-            if not fam_versions:
+            if not fam_versions and not (fam in ("MOMO", "EARLY", "DIP", "ATTN") and s.get("swing_paused")):
                 self.start_version(fam, vers[0])
             cur = [v for v in s["versions"].values() if v["family"] == fam and v["status"] in ("active", "edge candidate", "confirmed")]
             st["current"] = cur[0]["id"] if cur else None
@@ -1302,6 +1343,15 @@ class Engine:
             st["mean_pct"] = round(m, 3)
             st["median_pct"] = round(statistics.median(r), 3)
             st["win_rate"] = round(st["wins"] / n * 100, 1)
+            pn = v.get("pnls") or []
+            wu = [x for x in pn if x > 0]
+            lu = [x for x in pn if x <= 0]
+            st["avg_win_usd"] = round(sum(wu) / len(wu), 4) if wu else None
+            st["avg_loss_usd"] = round(sum(lu) / len(lu), 4) if lu else None
+            wp = [x for x in r if x > 0]
+            lp = [x for x in r if x <= 0]
+            st["avg_win_pct"] = round(sum(wp) / len(wp), 3) if wp else None
+            st["avg_loss_pct"] = round(sum(lp) / len(lp), 3) if lp else None
             gw = sum(x for x in r if x > 0)
             gl = -sum(x for x in r if x < 0)
             st["profit_factor"] = round(gw / gl, 2) if gl > 0 else None
@@ -1377,7 +1427,7 @@ class Engine:
         sp = self.sol_price or 0
         last = (self.state.get("cost_live") or {}).get("last_priority") or {}
         items = [
-            {"item": "Phantom swap fee", "value": f"{PHANTOM_FEE*100:.2f}% of every buy and sell", "source": "Phantom help centre (aggregator fee)"},
+            {"item": "App fee", "value": f"Phantom {PHANTOM_FEE*100:.2f}% per swap; pump.fun app {PUMPFUN_APP_FEE*100:.2f}% when the best route is pump.fun's own pool. The cheaper of the two is used", "source": "Phantom help centre; pump.fun fee change of Oct 17, 2026"},
             {"item": "Pool / bonding-curve fee", "value": "Inside the live Jupiter quote for the actual route (PumpSwap 0.30-1.25%, Raydium/Meteora pool fees, pump.fun curve 1.25%)", "source": "Pump.fun fee schedule; Jupiter quote API"},
             {"item": "Price impact", "value": "From the live Jupiter quote for the exact position size", "source": "Jupiter quote API"},
             {"item": "Solana base fee", "value": f"{BASE_FEE_LAMPORTS:,} lamports per swap (${BASE_FEE_LAMPORTS/1e9*sp:.4f})", "source": "Solana docs"},
@@ -1386,10 +1436,10 @@ class Engine:
             {"item": "Slippage limit", "value": f"Buy {SLIP_BUY*100:.0f}%, sell {SLIP_SELL*100:.0f}%, stop-loss {SLIP_STOP*100:.0f}%. If the price moves further during the delay, the transaction fails and the network fee is still paid", "source": "Model (typical wallet settings)"},
             {"item": "Dropped transactions", "value": f"{DROP_RATE*100:.0f}% never land (no fee). Buys are skipped, sells retry on the next check", "source": "Model"},
             {"item": "Token account rent", "value": f"{ATA_RENT_SOL} SOL locked on the first buy of a coin and returned when it is fully sold", "source": "Solana docs"},
-            {"item": "Not modelled", "value": "Sandwich/MEV attacks, wallet downtime, pump.fun app's 0.45% fee (Phantom route used instead)", "source": ""},
+            {"item": "Not modelled", "value": "Sandwich/MEV attacks, wallet or app downtime, referral discounts", "source": ""},
         ]
         self.state["judge_text"] = JUDGE_TEXT
-        self.state["cost_model"] = {"route": "Phantom in-app swap (Jupiter-routed). Pump.fun's app would charge 0.45% instead of 0.85% on pump.fun coins; the dearer Phantom route is used for every trade.",
+        self.state["cost_model"] = {"route": "Each trade uses the cheaper of the two apps: pump.fun's app (0.45%) for pump.fun coins whose best route is pump.fun's own pool, otherwise Phantom's in-app swap (0.85%). Micro trades skip coins still on a launchpad curve and pools under $60k liquidity to keep costs down.",
                                     "items": items, "checked": "2026-12-19"}
 
     # ---------------- micro trades ----------------
@@ -1409,10 +1459,12 @@ class Engine:
             r.append("No price")
         if c["age_h"] is None or c["age_h"] < 1:
             r.append("Pool younger than 1 h")
-        if c["liq"] < 40000:
-            r.append("Liquidity under $40k")
-        if c["mcap"] and (c["mcap"] < 150e3 or c["mcap"] > 75e6):
-            r.append("Market cap outside $150k-$75M")
+        if c["liq"] < MICRO["min_liq"]:
+            r.append(f"Liquidity under ${MICRO['min_liq']/1000:.0f}k")
+        if c["mcap"] and (c["mcap"] < 150e3 or c["mcap"] > 150e6):
+            r.append("Market cap outside $150k-$150M")
+        if (c.get("dex") or "").lower() in ("pumpfun", "pump.fun", "moonshot", "launchlab", "boop"):
+            r.append("Still on a launchpad bonding curve (1.25% fee each way)")
         if c["mcap"] and c["liq"] and c["liq"] / c["mcap"] < 0.03:
             r.append("Thin liquidity vs market cap")
         txh1 = c["buys_h1"] + c["sells_h1"]
@@ -1447,7 +1499,7 @@ class Engine:
         pace_h1 = c["vol_h1"] / 12 if c["vol_h1"] else 0
         pace_h6 = c["vol_h6"] / 72 if c["vol_h6"] else 0
         vm5 = c.get("vol_m5") or 0
-        for fam in ("BURST", "PULLBACK", "VOLSPIKE"):
+        for fam in ("BURST", "PULLBACK", "VOLSPIKE", "TREND"):
             v = self.active_version(fam)
             if not v:
                 continue
@@ -1458,6 +1510,9 @@ class Engine:
             elif fam == "PULLBACK":
                 if e["h1"][0] <= c["chg_h1"] <= e["h1"][1] and e["dd"][0] <= dd <= e["dd"][1] and r1 > e["r1"] and bs >= e["bs"]:
                     out.append((v, f"Up {c['chg_h1']:.0f}% this hour, pulled back {dd*100:.1f}% from its 10-min high and turning up ({r1*100:+.1f}% in 1 min); {bs:.2f} buys per sell."))
+            elif fam == "TREND":
+                if e["h1"][0] <= c["chg_h1"] <= e["h1"][1] and c["chg_h6"] > e["h6"] and e["r3"][0] <= r3 <= e["r3"][1] and r1 > e["r1"] and bs >= e["bs"]:
+                    out.append((v, f"Steady climber: {c['chg_h1']:+.0f}% this hour, {c['chg_h6']:+.0f}% over 6 h, {r3*100:+.1f}% in 3 min; {bs:.2f} buys per sell."))
             elif fam == "VOLSPIKE":
                 if pace_h6 and vm5 >= e["volx6"] * pace_h6 and abs(r3) < e["flat3"] and bs >= e["bs"]:
                     out.append((v, f"5-min volume {vm5/pace_h6:.1f}x its 6-hour pace while price moved only {r3*100:+.1f}% in 3 min; {bs:.2f} buys per sell."))
