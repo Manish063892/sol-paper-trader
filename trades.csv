@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-19T10:02:24+00:00,SELL,three,FeMbDoX7R1Psc4GEcvJdsbNbZA3bfztcyDCatJVJpump,BURST,20507.47229,0.000727960116113597,14.9286,0.0738,0.222,pump.fun app swap via Pump.fun Amm: live quote after 2.0s delay,0.4614,Take-profit at +7.1%
 2026-12-19T09:50:04+00:00,BUY,three,FeMbDoX7R1Psc4GEcvJdsbNbZA3bfztcyDCatJVJpump,BURST,20507.47229,0.0007046212129669772,14.4672,0.0823,1.851,pump.fun app swap via Pump.fun Amm: live quote after 5.6s delay,,3-min push +2.8% and still rising (+0.9% in 1 min); 2.81 buys per sell; 5-min volume 1.6x the hour's pace.
 2026-12-19T09:37:26+00:00,SELL,mihao,4CxjZyMNoF1p6eXHXHv1TWpS2X47CuUmLwtGe18spump,VOLSPIKE,3615.273057,0.0039276272330072805,14.1994,0.1742,0.0,Phantom swap via Meteora DLMM: live quote after 5.4s delay,-0.2774,Time stop: 11 min held; -0.5%
 2026-12-19T09:25:51+00:00,BUY,mihao,4CxjZyMNoF1p6eXHXHv1TWpS2X47CuUmLwtGe18spump,VOLSPIKE,3615.273057,0.004002463927557583,14.4769,0.1299,0.108,Phantom swap via Meteora DLMM: live quote after 2.0s delay,,5-min volume 4.3x its 6-hour pace while price moved only +0.1% in 3 min; 4.71 buys per sell.
