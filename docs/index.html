@@ -2,265 +2,288 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Solana paper trader</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Paper trader</title>
 <style>
-:root{--bg:#0b0e14;--p1:#121722;--p2:#182030;--line:#243049;--ink:#e6ebf5;--mut:#8b97ad;--acc:#14f195;--acc2:#9945ff;--red:#ff5d6c;--amb:#ffb547;--blu:#5aa9ff}
+:root{--bg:#0b0e14;--p1:#131924;--p2:#1a2231;--line:#222c3d;--ink:#eef2f8;--mut:#8f9bb0;--dim:#64708a;--acc:#14f195;--red:#ff6474;--amb:#ffb547;--blu:#6cb2ff;
+--r:16px;--safe-b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-a{color:var(--blu);text-decoration:none}a:hover{text-decoration:underline}
-.mono,td.n,.kv b{font-family:"JetBrains Mono",ui-monospace,monospace}
-header{background:linear-gradient(90deg,#1a1033,#0b2a24);border-bottom:1px solid var(--line)}
-.wrap{max-width:1280px;margin:0 auto;padding:0 16px}
-.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0}
-h1{font-size:22px;margin:0;font-weight:700;letter-spacing:-.01em}
-.sim{background:var(--amb);color:#1b1300;font-weight:700;font-size:12px;padding:3px 9px;border-radius:999px}
-.status{display:flex;gap:10px;align-items:center;color:var(--mut);font-size:13px;flex-wrap:wrap}
-.dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:var(--mut)}
-.dot.ok{background:var(--acc);box-shadow:0 0 8px var(--acc)}.dot.warn{background:var(--amb)}.dot.bad{background:var(--red)}
-.navbar{position:sticky;top:0;z-index:10;background:rgba(11,14,20,.94);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}nav::-webkit-scrollbar{display:none}
-nav a{flex:none;display:flex;align-items:center;min-height:46px;color:var(--mut);padding:0 14px;border-bottom:2px solid transparent;white-space:nowrap;font-weight:500}
-nav a.on{color:var(--ink);border-color:var(--acc)}nav a:hover{text-decoration:none;color:var(--ink)}
-main{padding:18px 0 60px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
-.kpi{background:var(--p1);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
-.kpi .l{color:var(--mut);font-size:12.5px}.kpi .v{font:600 22px/1.2 "JetBrains Mono",monospace;margin-top:4px;overflow-wrap:anywhere}
-.kpi.big{grid-column:span 2}.kpi.big .v{font-size:32px}
-.pos{color:var(--acc)}.neg{color:var(--red)}
-.grid2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}
-@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}.kpi.big{grid-column:span 1}}
-.card{background:var(--p1);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
-.card h2{font-size:15px;margin:0 0 10px;font-weight:600}
-.card h2 small{color:var(--mut);font-weight:400;margin-left:6px}
-.scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-th{color:var(--mut);font-weight:500;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
-td{padding:7px 8px;border-bottom:1px solid #1b2333;vertical-align:top;overflow-wrap:break-word}
-td.n,th.n{text-align:right;white-space:nowrap}
-.tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:6px;background:var(--p2);color:var(--mut);margin:1px 2px 1px 0;white-space:nowrap}
-.tag.MOMO{background:#123a2c;color:#6ff3be}.tag.EARLY{background:#2c1c4d;color:#c4a3ff}.tag.DIP{background:#13314f;color:#8cc6ff}.tag.ATTN{background:#4a3410;color:#ffcf7a}
-.tag.rejected{background:#3a1820;color:#ff9aa5}.tag.signal{background:#4a3410;color:#ffcf7a}.tag.held{background:#123a2c;color:#6ff3be}
-.muted{color:var(--mut)}.small{font-size:12.5px}
-.why{color:var(--mut);font-size:12.5px;max-width:520px}
-.addr{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--mut)}
-svg text{fill:var(--mut);font:11px Inter,sans-serif}
-.alert{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #1b2333;font-size:13.5px}
-.alert .t{flex:none;color:var(--mut);white-space:nowrap;font-family:"JetBrains Mono",monospace;font-size:12px;padding-top:2px}
-.alert.new{background:linear-gradient(90deg,rgba(20,241,149,.08),transparent)}
-.bar{height:8px;background:var(--p2);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px;overflow-wrap:anywhere}.kv span{color:var(--mut)}
-.more{display:block;width:100%;margin-top:10px;min-height:44px}
-button{background:var(--p2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:500 13px Inter,sans-serif;cursor:pointer;min-height:36px}
-button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.note{background:#1c1a10;border:1px solid #4a4220;color:#f1e3a6;border-radius:10px;padding:10px 14px;font-size:13.5px;margin-bottom:14px}
-.empty{color:var(--mut);padding:18px 4px;font-size:14px}
-@media(max-width:600px){
-.wrap{padding:0 12px}
-.top{padding:10px 0;gap:6px}
-h1{font-size:18px}
-.sim{font-size:11px;padding:2px 8px}
-.status{font-size:12.5px;gap:6px}.status .hide-s{display:none}
-nav a{padding:0 12px;font-size:14.5px}
-main{padding:12px 0 48px}
-.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.kpi{padding:10px 12px}.kpi .v{font-size:18px}.kpi.big{grid-column:1/-1}.kpi.big .v{font-size:30px}
-.card{padding:12px;border-radius:10px;margin-bottom:12px}
-.card h2{font-size:15px}.card h2 small{display:block;margin:2px 0 0;font-size:12.5px}
-.alert{flex-direction:column;gap:2px;padding:9px 0}
-.kv{grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:5px 10px}
-.why{max-width:none}
-button{min-height:44px;padding:10px 14px;font-size:14px}
-table{font-size:13px}
-.stack thead{display:none}
-.stack,.stack tbody{display:block}
-.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
-.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:112px;text-align:start!important;white-space:normal;overflow-wrap:anywhere}
-.stack td::before{content:attr(data-l);float:inline-start;width:104px;margin-inline-start:-112px;color:var(--mut);font-family:Inter,sans-serif;font-size:12.5px}
-.stack td:empty{display:none}
-.stack td.lead{order:-1;padding-inline-start:0;padding-bottom:6px;font-size:14.5px;font-weight:600}.stack td.lead::before{display:none}
-.stack td.lead .addr{font-weight:400}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--blu);text-decoration:none}
+button{font:inherit;color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.bar{position:sticky;top:0;z-index:20;background:rgba(11,14,20,.88);-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid rgba(255,255,255,.05);padding-top:env(safe-area-inset-top,0px)}
+.bar .wrap{display:flex;align-items:center;gap:10px;min-height:52px}
+.brand{font-weight:700;font-size:17px;letter-spacing:-.01em}
+.pill{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:#1b1300;background:var(--amb);padding:2px 8px;border-radius:999px}
+.live{margin-left:auto;display:flex;align-items:center;gap:6px;color:var(--mut);font-size:13px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}.dot.ok{background:var(--acc);box-shadow:0 0 0 3px rgba(20,241,149,.15)}.dot.warn{background:var(--amb)}.dot.bad{background:var(--red)}
+.toptabs{display:none}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(15,19,27,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.06);display:flex;padding:4px 4px calc(4px + var(--safe-b))}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 4px;color:var(--dim);font-size:10.5px;font-weight:500;min-height:50px;justify-content:center}
+.tabs a svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs a.on{color:var(--acc)}
+main{padding:16px 0 calc(96px + var(--safe-b))}
+@media(min-width:820px){
+  .tabs{display:none}.toptabs{display:flex;gap:4px;margin-left:24px}
+  .toptabs a{color:var(--mut);padding:8px 12px;border-radius:10px;font-weight:500}.toptabs a.on{color:var(--ink);background:var(--p2)}
+  main{padding-bottom:60px}
 }
+h2{font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:22px 4px 8px}
+h2 .more{float:right;text-transform:none;letter-spacing:0;font-weight:500;font-size:13px}
+.card{background:var(--p1);border-radius:var(--r);padding:16px}
+.card+.card{margin-top:10px}
+.hero{padding:20px 18px 18px;background:linear-gradient(160deg,#18233a 0%,#131924 60%)}
+.hero .l{color:var(--mut);font-size:13px}
+.hero .big{font-size:40px;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:4px 0 6px}
+.hero .sub{font-size:15px;font-weight:600}
+.hero .sub2{color:var(--mut);font-size:13px;margin-top:2px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.stat{background:var(--p1);border-radius:14px;padding:12px}
+.stat .l{color:var(--mut);font-size:12px}.stat .v{font-size:20px;font-weight:700;margin-top:2px;overflow-wrap:anywhere}.stat .s{color:var(--dim);font-size:12px}
+.pos{color:var(--acc)}.neg{color:var(--red)}.mut{color:var(--mut)}.dim{color:var(--dim)}.small{font-size:13px}
+.chart{margin-top:10px;padding:14px 8px 6px}
+.chart svg{display:block;width:100%}
+.chart svg text{fill:var(--dim);font-size:11px}
+.seg{display:flex;background:var(--p1);border-radius:12px;padding:3px;gap:2px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:transparent;color:var(--mut);padding:9px 4px;border-radius:9px;font-size:14px;font-weight:600;min-height:40px;cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--p2);color:var(--ink)}
+.list{background:var(--p1);border-radius:var(--r);overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;padding:13px 16px;min-height:56px;color:inherit}
+.list>*+*{border-top:1px solid var(--line)}
+details.row-d>summary{list-style:none;cursor:pointer}
+details.row-d>summary::-webkit-details-marker{display:none}
+details.row-d[open]>summary{background:var(--p2)}
+.row .main{flex:1;min-width:0}
+.row .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .r{text-align:right;flex:none}
+.row .r .t{font-weight:700}
+.chev{flex:none;width:8px;height:8px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:rotate(-45deg);margin-left:2px}
+details[open]>summary .chev{transform:rotate(45deg)}
+.detail{padding:4px 16px 14px;background:var(--p2);font-size:13.5px}
+.kv{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:6px 12px;overflow-wrap:anywhere}
+.kv>span:nth-child(odd){color:var(--mut)}
+.detail p{margin:10px 0 0;color:var(--mut)}
+.chip{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--p2);color:var(--mut);white-space:nowrap;vertical-align:1px}
+.chip.micro{background:#2a1f4a;color:#cdb6ff}.chip.swing{background:#13314f;color:#9fcfff}
+.chip.active{background:#123a2c;color:#7ff5c4}.chip.retired{background:#2b2f3a;color:#9aa3b5}.chip.edge{background:#4a3410;color:#ffd27f}.chip.confirmed{background:#0f4a33;color:#8dffd0}
+.chip.warn{background:#4a3410;color:#ffd27f}.chip.bad{background:#47202a;color:#ffb0b8}
+.empty{padding:22px 16px;color:var(--mut);text-align:center;font-size:14px}
+.btn{display:block;width:100%;border:0;background:var(--p2);color:var(--ink);border-radius:12px;padding:12px;font-weight:600;min-height:46px;cursor:pointer;margin-top:10px}
+.note{background:#1d1a0f;color:#f0e2a8;border-radius:14px;padding:12px 14px;font-size:13.5px}
+.prog{height:6px;background:var(--p2);border-radius:3px;overflow:hidden;margin:10px 0 4px}.prog i{display:block;height:100%;background:var(--acc);border-radius:3px}
+.vcard .top{display:flex;align-items:center;gap:8px}.vcard .name{font-weight:700;font-size:16px}
+.vgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.vgrid .l{color:var(--mut);font-size:12px}.vgrid .v{font-weight:700;font-size:16px}
+.vcard .rule{color:var(--mut);font-size:13px;margin-top:10px}
+details.fold{background:var(--p1);border-radius:var(--r);margin-top:10px}
+details.fold>summary{list-style:none;cursor:pointer;padding:15px 16px;font-weight:600;display:flex;align-items:center;gap:8px;min-height:50px}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary .chev{margin-left:auto}
+details.fold>.in{padding:0 16px 16px}
+details.fold .in>.list{background:transparent;border-radius:0;margin:0 -16px}
+details.fold .vcard{background:var(--p2)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+td,th{padding:8px 6px;border-top:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{color:var(--mut);font-weight:500;border-top:0}
+.r{text-align:right}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px}
+@media(max-width:380px){.hero .big{font-size:34px}.stat .v{font-size:18px}.row{padding:12px 14px}}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header><div class="wrap">
-  <div class="top">
-    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><h1>Solana memecoin paper trader</h1><span class="sim">SIMULATED · NO REAL TRADES</span></div>
-    <div class="status" id="status"><span class="dot"></span> Loading…</div>
-  </div>
-</div></header>
-<div class="navbar"><div class="wrap"><nav id="nav"></nav></div></div>
+<div class="bar"><div class="wrap">
+  <span class="brand">Paper trader</span><span class="pill">Simulated</span>
+  <nav class="toptabs" id="toptabs"></nav>
+  <span class="live" id="live"><span class="dot"></span>Loading</span>
+</div></div>
 <main class="wrap" id="app"><div class="empty">Loading the latest state…</div></main>
+<nav class="tabs" id="tabs"></nav>
 <script>
 {
-const TABS=[["overview","Overview"],["positions","Positions"],["trades","Trades"],["intel","Market intel"],["strategy","Strategy"],["system","System"],["alerts","Alerts"]];
-const host=location.hostname, seg=location.pathname.split('/').filter(Boolean);
-let REPO=new URLSearchParams(location.search).get('repo')||(host.endsWith('.github.io')&&seg[0]?host.split('.')[0]+'/'+seg[0]:'Manish063892/sol-paper-trader');
+const ICON={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',trades:'<path d="M7 4v16M7 4l-3 3M7 4l3 3"/><path d="M17 20V4M17 20l-3-3M17 20l3-3"/>',
+strategies:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',market:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/>',system:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'};
+const TABS=[["home","Home"],["trades","Trades"],["strategies","Strategies"],["market","Market"],["system","System"]];
+const ALIAS={overview:'home',positions:'trades',intel:'market',strategy:'strategies',alerts:'system'};
+const host=location.hostname, segs=location.pathname.split('/').filter(Boolean);
+const REPO=new URLSearchParams(location.search).get('repo')||(host.endsWith('.github.io')&&segs[0]?host.split('.')[0]+'/'+segs[0]:'Manish063892/sol-paper-trader');
 const RAW=`https://raw.githubusercontent.com/${REPO}/data/state.json`;
-let S=null, lastFetch=null, fetchErr=null;
+let S=null,fetchErr=null,tradeSeg='open';const OPEN={};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const link=(u,t)=>/^https:\/\//.test(u||'')?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
-const usd=(v,d=2)=>v==null||isNaN(v)?'–':(v<0?'-':'')+'$'+Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const usd=(v,d=2)=>v==null||isNaN(v)?'–':(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const sgn=(v,d=2)=>v==null||isNaN(v)?'–':(v>=0?'+':'-')+'$'+Math.abs(v).toFixed(d);
-const pct=(v,d=1)=>v==null||isNaN(v)?'–':(v>=0?'+':'')+Number(v).toFixed(d)+'%';
+const pct=(v,d=1)=>v==null||isNaN(v)?'–':(v>0?'+':v<0?'-':'')+Math.abs(v).toFixed(d)+'%';
 const cls=v=>v>0?'pos':v<0?'neg':'';
 const px=v=>v==null?'–':v>=1?'$'+v.toFixed(4):'$'+Number(v).toPrecision(4);
-const ago=iso=>{if(!iso)return'never';const s=(Date.now()-new Date(iso))/1000;if(s<60)return Math.round(s)+'s ago';if(s<3600)return Math.round(s/60)+' min ago';if(s<86400)return (s/3600).toFixed(1)+' h ago';return (s/86400).toFixed(1)+' d ago'};
-const tm=iso=>iso?new Date(iso).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'–';
+const ago=iso=>{if(!iso)return'never';const s=(Date.now()-new Date(iso))/1000;if(s<60)return Math.max(1,Math.round(s))+'s ago';if(s<3600)return Math.round(s/60)+' min ago';if(s<86400)return (s/3600).toFixed(1)+' h ago';return (s/86400).toFixed(1)+' d ago'};
+const tm=iso=>iso?new Date(iso).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'–';
+const day=iso=>iso?new Date(iso).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+const dur=m=>m==null?'–':m<60?Math.round(m)+' min':m<1440?(m/60).toFixed(1)+' h':(m/1440).toFixed(1)+' d';
 const short=a=>a?a.slice(0,4)+'…'+a.slice(-4):'';
-const sol=a=>`https://solscan.io/token/${a}`;
-const tok=(sym,mint,url)=>`${link(url||('https://dexscreener.com/solana/'+mint),sym||short(mint))}<div class="addr">${link(sol(mint),short(mint))}</div>`;
-const tags=s=>`<span class="tag ${esc(s)}">${esc(s)}</span>`;
-const narrow=()=>matchMedia('(max-width:600px)').matches;
-const OPEN={};
-const lim=(key,arr,nS,nL)=>{const n=OPEN[key]?arr.length:Math.min(arr.length,narrow()?nS:nL);return arr.slice(0,n)};
-const more=(key,arr,nS,nL)=>{const n=narrow()?nS:nL;return !OPEN[key]&&arr.length>n?`<button class="more" data-more="${key}">Show all ${arr.length}</button>`:''};
-const ddv=v=>!v?'0.00%':'-'+Math.abs(v).toFixed(2)+'%';
+const chip=(t,c='')=>`<span class="chip ${c}">${esc(t)}</span>`;
+const kindChip=k=>chip(k==='micro'?'Micro':'Swing',k==='micro'?'micro':'swing');
+const stChip=s=>chip(s==='edge candidate'?'Edge candidate':s==='confirmed'?'Confirmed':s==='retired'?'Retired':'Running',s==='edge candidate'?'edge':s==='confirmed'?'confirmed':s==='retired'?'retired':'active');
+const more=(key,arr,n)=>!OPEN[key]&&arr.length>n?`<button class="btn" data-more="${key}">Show all ${arr.length}</button>`:'';
+const lim=(key,arr,n)=>OPEN[key]?arr:arr.slice(0,n);
+const verOf=x=>x.version||((x.strategy||'?')+' v1');
 
 async function load(){
   try{
     let r=await fetch(RAW+'?t='+Date.now(),{cache:'no-store'});
-    if(!r.ok){r=await fetch(`https://api.github.com/repos/${REPO}/contents/state.json?ref=data`,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'})}
+    if(!r.ok)r=await fetch(`https://api.github.com/repos/${REPO}/contents/state.json?ref=data`,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'});
     if(!r.ok)throw new Error('HTTP '+r.status);
-    S=await r.json();lastFetch=new Date();fetchErr=null;notify();
+    S=await r.json();fetchErr=null;notify();
   }catch(e){fetchErr=e.message||String(e)}
   render();
 }
 
-function stats(){
-  const c=S.closed||[];const w=c.filter(x=>x.pnl_usd>0),l=c.filter(x=>x.pnl_usd<=0);
-  const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
-  const by={};for(const x of c){const k=x.strategy;(by[k]=by[k]||[]).push(x)}
-  const tokens={};for(const x of c){const k=x.symbol+'|'+x.mint;tokens[k]=(tokens[k]||0)+x.pnl_usd}
-  return{n:c.length,wins:w.length,losses:l.length,wr:c.length?w.length/c.length*100:null,avgW:avg(w.map(x=>x.pnl_usd)),avgL:avg(l.map(x=>x.pnl_usd)),
-    avgWp:avg(w.map(x=>x.pnl_pct)),avgLp:avg(l.map(x=>x.pnl_pct)),best:c.slice().sort((a,b)=>b.pnl_usd-a.pnl_usd)[0],worst:c.slice().sort((a,b)=>a.pnl_usd-b.pnl_usd)[0],
-    hold:avg(c.map(x=>x.hold_min)),by,tokens}
-}
+function p2(){const e=S.experiment||{};return e.phase2_start?new Date(e.phase2_start):null}
+function closedSince(t){return (S.closed||[]).filter(c=>!t||new Date(c.exit_time)>=t)}
+function summary(list){const w=list.filter(x=>x.pnl_usd>0);const pnl=list.reduce((s,x)=>s+(x.pnl_usd||0),0);return{n:list.length,w:w.length,wr:list.length?w.length/list.length*100:null,pnl}}
 
 function chart(){
-  const pts=(S.equity_curve||[]);const el=$('eq');if(!el||pts.length<2){if(el)el.innerHTML='<text x="10" y="20">Not enough data yet</text>';return}
-  const W=el.clientWidth||600,H=narrow()?180:220,P=40;el.setAttribute('height',H);el.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const init=S.experiment.initial_capital;
-  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys,init)*0.995,y1=Math.max(...ys,init)*1.005;
-  const X=x=>P+(x-x0)/(x1-x0||1)*(W-P-8),Y=y=>H-20-(y-y0)/(y1-y0||1)*(H-34);
+  const el=$('eq');if(!el)return;const pts=S.equity_curve||[];
+  if(pts.length<2){el.innerHTML='<text x="8" y="20">Not enough data yet</text>';return}
+  const W=el.clientWidth||340,H=W<500?150:190,P=6;el.setAttribute('viewBox',`0 0 ${W} ${H}`);el.setAttribute('height',H);
+  const init=S.experiment.initial_capital,xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+  const x0=xs[0],x1=xs[xs.length-1],lo=Math.min(...ys,init),hi=Math.max(...ys,init),pad=(hi-lo)*.12||1,y0=lo-pad,y1=hi+pad;
+  const X=x=>P+(x-x0)/(x1-x0||1)*(W-2*P),Y=y=>H-18-(y-y0)/(y1-y0)*(H-26);
   const d=pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
-  const last=ys[ys.length-1],col=last>=init?'#14f195':'#ff5d6c';
-  let g='';for(let k=0;k<=3;k++){const v=y0+(y1-y0)*k/3;g+=`<line x1="${P}" x2="${W-8}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1e2738"/><text x="2" y="${Y(v)+4}">$${v.toFixed(y1-y0<8?1:0)}</text>`}
-  g+=`<line x1="${P}" x2="${W-8}" y1="${Y(init)}" y2="${Y(init)}" stroke="#8b97ad" stroke-dasharray="4 4"/><text x="${W-90}" y="${Y(init)-5}">start $${init}</text>`;
-  g+=`<text x="${P}" y="${H-4}">${esc(tm(new Date(x0*1000).toISOString()))}</text><text x="${W-120}" y="${H-4}">${esc(tm(new Date(x1*1000).toISOString()))}</text>`;
-  el.innerHTML=g+`<path d="${d} L${X(x1)} ${H-20} L${X(x0)} ${H-20}Z" fill="${col}" opacity=".08"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2"/>`;
+  const last=ys[ys.length-1],col=last>=init?'#14f195':'#ff6474';
+  let g=`<line x1="${P}" x2="${W-P}" y1="${Y(init)}" y2="${Y(init)}" stroke="#3a4558" stroke-dasharray="3 4"/><text x="${P+2}" y="${Y(init)-5}">$${init} start</text>`;
+  const ph=p2();if(ph){const xp=X(ph.getTime()/1000);if(xp>P&&xp<W-P)g+=`<line x1="${xp}" x2="${xp}" y1="4" y2="${H-18}" stroke="#3a4558"/><text x="${xp-4}" y="14" text-anchor="end">restart</text>`}
+  g+=`<text x="${P}" y="${H-3}">${esc(day(new Date(x0*1000).toISOString()))}</text><text x="${W-P}" y="${H-3}" text-anchor="end">now</text>`;
+  el.innerHTML=g+`<path d="${d} L${X(x1)} ${H-18} L${X(x0)} ${H-18}Z" fill="${col}" opacity=".07"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
 }
 
-function overview(){
-  const p=S.portfolio,e=S.experiment,init=e.initial_capital,st=stats();
-  const roi=(p.equity/init-1)*100;
-  const now=Date.now()/1000,prog=Math.max(0,Math.min(1,(Math.min(now,e.end_ts)-e.start_ts)/(e.end_ts-e.start_ts)));
-  const K=(l,v,c='',b='')=>`<div class="kpi ${b}"><div class="l">${l}</div><div class="v ${c}">${v}</div></div>`;
-  return `<div class="kpis">${K('Portfolio value (simulated)',usd(p.equity),'', 'big')}${K('Overall ROI',pct(roi,2),cls(roi))}${K('Realized P&amp;L',sgn(p.realized_pnl),cls(p.realized_pnl))}${K('Unrealized P&amp;L',sgn(p.unrealized_pnl),cls(p.unrealized_pnl))}
-  ${K('Initial capital',usd(init))}${K('Cash available',usd(p.cash))}${K('Capital invested',usd(p.invested))}${K('Open positions',(S.positions||[]).length)}${K('Completed trades',st.n)}${K('Max drawdown',ddv(p.max_drawdown_pct),p.max_drawdown_pct?'neg':'')}</div>
-  <div class="card"><h2>Experiment progress <small>${esc(e.status)} · started ${esc(tm(e.start))} · ends ${esc(tm(e.end))}</small></h2><div class="bar"><i style="width:${(prog*100).toFixed(1)}%"></i></div><div class="small muted" style="margin-top:6px">${(prog*24).toFixed(1)} of 24 hours${p.halted?' · <span class="neg">Entries halted: '+esc(p.halt_reason)+'</span>':''}</div></div>
-  <div class="grid2"><div class="card"><h2>Portfolio value over time <small>after fees and estimated slippage</small></h2><svg id="eq" width="100%" height="220"></svg></div>
-  <div class="card"><h2>Market now</h2><div class="kv"><span>Regime</span><b>${esc(S.market.regime||'–')}</b><span>Note</span><div>${esc(S.market.regime_note||'')}</div><span>SOL</span><b>${S.market.sol_price?usd(S.market.sol_price):'–'}</b><span>SOL 24h</span><b class="${cls(S.market.sol_chg_h24)}">${pct(S.market.sol_chg_h24)}</b><span>Median token 1h</span><b class="${cls(S.market.median_token_chg_h1)}">${pct(S.market.median_token_chg_h1)}</b><span>Tokens monitored</span><b>${S.market.monitored??'–'}</b><span>Fees paid</span><b>${usd(p.fees_usd)}</b><span>Slippage cost</span><b>${usd(p.slippage_usd)}</b></div></div></div>
-  ${positionsTable(true)}
-  <div class="card"><h2>Latest alerts</h2>${alertsList(8)}</div>`;
+function posRow(x){
+  const val=x.exit_value??x.remaining_qty*(x.last_price||x.entry_price)*(1-0.021);const pnl=val-x.remaining_cost;const r=x.remaining_cost?pnl/x.remaining_cost*100:0;
+  const held=(Date.now()-new Date(x.entry_time))/60000;const ru=x.rules||{};
+  const target=ru.tp1?(x.tp1_done?'Done':px(x.ref_price_at_entry*(1+ru.tp1))):'–';
+  return `<details class="row-d" data-k="pos-${esc(x.id)}"><summary class="row"><div class="main"><div class="t">${esc(x.symbol)} ${kindChip(x.kind)}</div><div class="s">${esc(verOf(x))} · ${dur(held)}</div></div><div class="r"><div class="t ${cls(pnl)}">${pct(r)}</div><div class="s ${cls(pnl)}">${sgn(pnl)}</div></div><span class="chev"></span></summary>
+  <div class="detail"><div class="kv"><span>Cost</span><span>${usd(x.remaining_cost)}</span><span>Value now</span><span>${usd(val)}</span><span>Entry / now</span><span>${px(x.entry_price)} / ${px(x.last_price)}</span><span>Stop</span><span>${px(x.stop_price)}</span><span>Target</span><span>${target}</span><span>Time limit</span><span>${ru.time_h?dur(ru.time_h*60):'–'}</span><span>Opened</span><span>${esc(tm(x.entry_time))}</span><span>Chart</span><span>${link(x.url,'DexScreener')} · ${link('https://solscan.io/token/'+x.mint,short(x.mint))}</span></div><p>${esc(x.reason)}</p></div></details>`;
 }
 
-function positionsTable(compact){
-  const ps=S.positions||[];
-  const rows=ps.map(x=>{const val=x.exit_value??x.remaining_qty*x.last_price;const pnl=val-x.remaining_cost;const r=x.remaining_cost?pnl/x.remaining_cost*100:0;
-    return `<tr><td class="lead">${tok(x.symbol,x.mint,x.url)}</td><td>${tags(x.strategy)}</td><td class="n">${px(x.entry_price)}</td><td class="n">${px(x.last_price)}</td><td class="n">${usd(x.remaining_cost)}</td><td class="n">${usd(val)}</td><td class="n ${cls(pnl)}">${sgn(pnl)}<br>${pct(r)}</td><td class="n">${px(x.stop_price)}</td><td class="n">${x.tp1_done?'TP1 done':px(x.ref_price_at_entry*(1+x.rules.tp1))}</td><td class="small muted">${esc(tm(x.entry_time))}</td>${compact?'':`<td class="why">${esc(x.reason)}${x.price_note?'<br><span style="color:var(--amb)">'+esc(x.price_note)+'</span>':''}</td>`}</tr>`}).join('');
-  return `<div class="card"><h2>Open positions <small>value = what a sell would return now, per Jupiter quote</small></h2>${ps.length?`<div class="scroll"><table class="stack"><thead><tr><th>Token</th><th>Strategy</th><th class="n">Entry</th><th class="n">Now</th><th class="n">Cost</th><th class="n">Value</th><th class="n">P&amp;L</th><th class="n">Stop</th><th class="n">Take-profit</th><th>Opened</th>${compact?'':'<th>Why entered</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">No open positions. Holding cash is a valid choice when nothing passes the rules.</div>'}</div>`;
+function alertRow(a){
+  return `<div class="row" style="align-items:flex-start"><div class="main"><div class="small" style="white-space:normal">${a.url?link(a.url,a.text):esc(a.text)}</div><div class="s">${esc(tm(a.time))} · ${esc((a.type||'').replace(/_/g,' '))}</div></div>${a.level==='warn'?chip('!','warn'):''}</div>`;
 }
 
-function positions(){
-  const c=S.closed||[];
-  return positionsTable(false)+`<div class="card"><h2>Closed positions <small>${c.length}</small></h2>${c.length?`<div class="scroll"><table class="stack"><thead><tr><th>Token</th><th>Strategy</th><th class="n">Cost</th><th class="n">Proceeds</th><th class="n">P&amp;L</th><th class="n">Held</th><th>Exit</th><th>Entry reason</th></tr></thead><tbody>${c.map(x=>`<tr><td class="lead">${tok(x.symbol,x.mint,x.url)}</td><td>${tags(x.strategy)}</td><td class="n">${usd(x.cost_usd)}</td><td class="n">${usd(x.proceeds_usd)}</td><td class="n ${cls(x.pnl_usd)}">${sgn(x.pnl_usd)}<br>${pct(x.pnl_pct)}</td><td class="n">${Math.round(x.hold_min)} min</td><td class="why">${esc(x.exit_reason)}<br><span class="small">${esc(tm(x.exit_time))}</span></td><td class="why">${esc(x.reason)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No closed positions yet.</div>'}</div>`;
+function home(){
+  const p=S.portfolio,e=S.experiment,init=e.initial_capital,eq=p.equity,total=eq-init;
+  const ph=p2(),c2=summary(closedSince(ph)),startEq=e.phase2_start_equity;
+  const ps=S.positions||[],inv=ps.reduce((s,x)=>s+x.remaining_cost,0);
+  const vers=Object.values(S.versions||{}).filter(v=>v.status!=='retired').sort((a,b)=>(b.stats?.n||0)-(a.stats?.n||0));
+  const alerts=(S.alerts||[]).filter(a=>a.type!=='move').slice(0,5);
+  return `<div class="card hero"><div class="l">Balance (paper)</div><div class="big">${usd(eq)}</div>
+  <div class="sub ${cls(total)}">${sgn(total)} (${pct(total/init*100,2)}) since ${esc(day(e.start))}</div>
+  ${ph&&startEq!=null?`<div class="sub2">Since restart on ${esc(day(e.phase2_start))}: <span class="${cls(eq-startEq)}">${sgn(eq-startEq)}</span></div>`:''}</div>
+  <div class="stats"><div class="stat"><div class="l">Win rate</div><div class="v">${c2.wr!=null?c2.wr.toFixed(0)+'%':'–'}</div><div class="s">${c2.w} of ${c2.n} trades</div></div>
+  <div class="stat"><div class="l">Trades</div><div class="v">${c2.n}</div><div class="s">${ph?'since restart':'closed'}</div></div>
+  <div class="stat"><div class="l">Open</div><div class="v">${ps.length}</div><div class="s">${usd(inv,0)} in</div></div></div>
+  <div class="card chart"><svg id="eq" height="150"></svg></div>
+  <h2>Running strategies <a class="more" href="#strategies">Details</a></h2>
+  <div class="list">${vers.map(v=>{const st=v.stats||{},n=st.n||0;return `<a class="row" href="#strategies"><div class="main"><div class="t">${esc(v.id)} ${kindChip(v.kind)}</div><div class="s">${v.status==='active'?`${n} of 50 trades to a verdict`:esc(v.status)}</div></div><div class="r"><div class="t ${cls(st.pnl_usd)}">${n?sgn(st.pnl_usd):'–'}</div><div class="s">${n?(st.win_rate??0).toFixed(0)+'% wins':'no trades yet'}</div></div><span class="chev"></span></a>`}).join('')||'<div class="empty">No active strategies.</div>'}</div>
+  <h2>Open positions</h2>
+  <div class="list">${ps.map(posRow).join('')||'<div class="empty">No open positions right now.</div>'}</div>
+  <h2>Recent activity <a class="more" href="#system">All</a></h2>
+  <div class="list">${alerts.map(alertRow).join('')||'<div class="empty">Nothing yet.</div>'}</div>
+  <p class="small dim" style="margin:16px 4px 0">Every trade is simulated with Phantom-style costs: live quotes, a 2–6 s delay, swap and network fees, slippage limits and failed transactions. <a href="#system">How costs are modelled</a></p>`;
 }
 
 function trades(){
-  const t=S.trades||[];
-  return `<div class="card"><h2>Transaction history <small>every row is a SIMULATED fill; nothing was sent on-chain</small></h2>${t.length?`<div class="scroll"><table class="stack"><thead><tr><th>Time</th><th>Side</th><th>Token</th><th>Strategy</th><th class="n">USD</th><th class="n">Price</th><th class="n">Impact</th><th class="n">P&amp;L</th><th>Reason</th><th>Pricing</th></tr></thead><tbody>${lim('tr',t,25,1e9).map(x=>`<tr><td class="small">${esc(tm(x.time))}</td><td><b class="${x.side=='BUY'?'':'pos'}">${esc(x.side)}</b></td><td class="lead">${tok(x.symbol,x.mint,x.url)}</td><td>${tags(x.strategy)}</td><td class="n">${usd(x.usd)}</td><td class="n">${px(x.price_usd)}</td><td class="n">${pct(x.impact_pct,2).replace('+','')}</td><td class="n ${cls(x.pnl_usd)}">${x.pnl_usd!=null?sgn(x.pnl_usd):''}</td><td class="why">${esc(x.reason)}</td><td class="small muted">${esc(x.method)}</td></tr>`).join('')}</tbody></table></div>${more('tr',t,25,1e9)}`:'<div class="empty">No trades yet.</div>'}
-  <div class="small muted">Download: ${link(`https://raw.githubusercontent.com/${REPO}/data/trades.csv`,'trades.csv')} · ${link(`https://raw.githubusercontent.com/${REPO}/data/state.json`,'full state.json')}</div></div>`;
+  const ps=S.positions||[],c=S.closed||[],t=S.trades||[],f=S.failed_txs||[];
+  const segBtn=(k,l,n)=>`<button data-seg="${k}" class="${tradeSeg===k?'on':''}">${l}${n?' '+n:''}</button>`;
+  let body='';
+  if(tradeSeg==='open')body=`<div class="list">${ps.map(posRow).join('')||'<div class="empty">No open positions.</div>'}</div>`;
+  if(tradeSeg==='closed')body=`<div class="list">${lim('cl',c,30).map(x=>`<details class="row-d" data-k="cl-${esc(x.id)}"><summary class="row"><div class="main"><div class="t">${esc(x.symbol)} ${kindChip(x.kind)}</div><div class="s">${esc(verOf(x))} · ${dur(x.hold_min)} · ${esc(tm(x.exit_time))}</div></div><div class="r"><div class="t ${cls(x.pnl_usd)}">${sgn(x.pnl_usd)}</div><div class="s ${cls(x.pnl_usd)}">${pct(x.pnl_pct)}</div></div><span class="chev"></span></summary>
+    <div class="detail"><div class="kv"><span>Cost</span><span>${usd(x.cost_usd)}</span><span>Got back</span><span>${usd(x.proceeds_usd)}</span><span>Fees paid</span><span>${x.fees_usd!=null?usd(x.fees_usd,3):'–'}</span><span>Exit</span><span>${esc(x.exit_reason)}</span><span>Chart</span><span>${link(x.url,'DexScreener')}</span></div><p>Why it entered: ${esc(x.reason)}</p></div></details>`).join('')||'<div class="empty">No closed trades yet.</div>'}</div>${more('cl',c,30)}`;
+  if(tradeSeg==='fills')body=`<div class="list">${lim('tr',t,30).map(x=>`<details class="row-d" data-k="tr-${esc(x.id)}"><summary class="row"><div class="main"><div class="t"><span class="${x.side==='BUY'?'':'pos'}">${esc(x.side)}</span> ${esc(x.symbol)}</div><div class="s">${esc(tm(x.time))} · ${esc(verOf(x))}</div></div><div class="r"><div class="t">${usd(x.usd)}</div><div class="s ${cls(x.pnl_usd)}">${x.pnl_usd!=null?sgn(x.pnl_usd):''}</div></div><span class="chev"></span></summary>
+    <div class="detail"><div class="kv"><span>Price</span><span>${px(x.price_usd)}</span><span>Phantom fee</span><span>${x.phantom_fee_usd!=null?usd(x.phantom_fee_usd,3):'–'}</span><span>Network fee</span><span>${x.network_fee_usd!=null?usd(x.network_fee_usd,4):usd(x.fee_usd,3)}</span><span>Price impact</span><span>${x.impact_pct!=null?Number(x.impact_pct).toFixed(2)+'%':'–'}</span><span>Delay</span><span>${x.delay_s!=null?x.delay_s+' s'+(x.quote_move_pct!=null?' (quote moved '+pct(x.quote_move_pct,2)+')':''):'–'}</span><span>Route</span><span>${esc(x.route||x.method||'')}</span></div><p>${esc(x.reason)}</p></div></details>`).join('')||'<div class="empty">No fills yet.</div>'}</div>${more('tr',t,30)}
+    <p class="small dim" style="margin:12px 4px">Every fill is simulated. Nothing was sent on-chain. Download ${link(`https://raw.githubusercontent.com/${REPO}/data/trades.csv`,'trades.csv')}</p>`;
+  if(tradeSeg==='failed')body=`<div class="list">${lim('ft',f,30).map(x=>`<div class="row" style="align-items:flex-start"><div class="main"><div class="t">${esc(x.side)} ${esc(x.symbol)}</div><div class="s" style="white-space:normal">${esc(x.why)}</div><div class="s">${esc(tm(x.time))}</div></div><div class="r"><div class="s">${x.fee_usd?usd(x.fee_usd,3)+' fee':'no fee'}</div></div></div>`).join('')||'<div class="empty">No failed or dropped transactions yet.</div>'}</div>${more('ft',f,30)}`;
+  return `<div class="seg">${segBtn('open','Open',ps.length)}${segBtn('closed','Closed')}${segBtn('fills','Fills')}${segBtn('failed','Failed',f.length)}</div>${body}`;
 }
 
-function intel(){
-  const w=S.watchlist||[];const sig=S.signals||[],rej=S.rejections||[],att=S.attention||[],soc=S.social||[],nar=S.narratives||[];
-  const wl=lim('wl',w,15,60).map(x=>`<tr><td class="lead">${tok(x.symbol,x.mint,x.url)}</td><td>${tags(x.status)}${x.strategy?tags(x.strategy):''}</td><td class="n">${usd(x.liq,0)}</td><td class="n">${x.mcap?usd(x.mcap,0):'–'}</td><td class="n">${usd(x.vol_h1,0)}</td><td class="n ${cls(x.chg_m5)}">${pct(x.chg_m5)}</td><td class="n ${cls(x.chg_h1)}">${pct(x.chg_h1)}</td><td class="n ${cls(x.chg_h24)}">${pct(x.chg_h24)}</td><td class="n">${x.age_h!=null?(x.age_h<48?x.age_h.toFixed(1)+' h':(x.age_h/24).toFixed(0)+' d'):'–'}</td><td class="why">${esc((x.reasons||[]).join(' · '))}<div class="small">${esc((x.sources||[]).join(', '))}</div></td></tr>`).join('');
-  return `<div class="card"><h2>Entry signals <small>a setup must show on two scans in a row before a simulated buy</small></h2>${sig.length?`<div class="scroll"><table class="stack"><thead><tr><th>Time</th><th>Token</th><th>Strategy</th><th class="n">Score</th><th>Decision</th><th>Why</th><th>Safety data</th></tr></thead><tbody>${lim('sig',sig,15,40).map(x=>`<tr><td class="small">${esc(tm(x.time))}</td><td class="lead">${tok(x.symbol,x.mint,x.url)}</td><td>${tags(x.strategy)}</td><td class="n">${esc(x.score)}</td><td>${esc(x.decision)}</td><td class="why">${esc(x.reason)}</td><td class="small muted">${esc(Object.entries(x.safety||{}).filter(([k,v])=>v!=null&&k!='risks').map(([k,v])=>k.replace(/_/g,' ')+': '+v).join(' · '))}</td></tr>`).join('')}</tbody></table></div>${more('sig',sig,15,40)}`:'<div class="empty">No setups yet.</div>'}</div>
-  <div class="card"><h2>Tokens being monitored <small>${w.length}</small></h2><div class="scroll"><table class="stack"><thead><tr><th>Token</th><th>Status</th><th class="n">Liquidity</th><th class="n">Mkt cap</th><th class="n">Vol 1h</th><th class="n">5m</th><th class="n">1h</th><th class="n">24h</th><th class="n">Age</th><th>Notes / sources</th></tr></thead><tbody>${wl}</tbody></table></div>${more('wl',w,15,60)}</div>
-  <div class="grid2"><div class="card"><h2>Why tokens were rejected <small>latest</small></h2>${lim('rej',rej,12,50).map(x=>`<div class="alert"><span class="t">${esc(tm(x.time))}</span><div>${link(x.url,x.symbol)} <span class="muted">${esc(x.reasons.join(' · '))}</span></div></div>`).join('')||'<div class="empty">None yet.</div>'}${more('rej',rej,12,50)}</div>
-  <div><div class="card"><h2>Recurring themes <small>words in token names and posts</small></h2>${nar.map(n=>`<span class="tag">${esc(n.term)} · ${esc(n.count)}</span>`).join('')||'<div class="empty">None yet.</div>'}</div>
-  <div class="card"><h2>Wallet tracking</h2><div class="small muted">${esc(S.wallet_tracking?.note)}</div></div>
-  <div class="card"><h2>X / Telegram</h2><div class="small muted">Not monitored: both need paid API access or a signed-in account, which this experiment doesn't have. Nothing from them is shown or simulated.</div></div></div></div>
-  <div class="grid2"><div class="card"><h2>Paid attention <small>DexScreener boosts and new profiles (these are paid placements, treated as a weak signal)</small></h2><div class="scroll"><table class="stack"><thead><tr><th>Token</th><th>Kind</th><th class="n">Liq</th><th class="n">1h</th><th>Description</th></tr></thead><tbody>${lim('att',att,10,30).map(a=>`<tr><td class="lead">${tok(a.symbol,a.mint,a.url)}</td><td>${esc(a.kind)}${a.amount?' · '+esc(a.amount):''}</td><td class="n">${a.liq?usd(a.liq,0):'–'}</td><td class="n ${cls(a.chg_h1)}">${pct(a.chg_h1)}</td><td class="why">${esc(a.desc)} ${(a.links||[]).filter(u=>/^https:/.test(u||'')).slice(0,2).map(u=>link(u,new URL(u).hostname)).join(' ')}</td></tr>`).join('')}</tbody></table></div>${more('att',att,10,30)}</div>
-  <div class="card"><h2>Reddit posts <small>best effort; Reddit often blocks cloud servers</small></h2>${soc.slice(0,25).map(p=>`<div class="alert"><span class="t">${esc(p.source)}</span><div>${link(p.url,p.title)} ${(p.tickers||[]).map(t=>'<span class="tag">$'+esc(t)+'</span>').join('')}</div></div>`).join('')||'<div class="empty">No posts fetched (blocked or empty).</div>'}</div></div>`;
+function vcard(v){
+  const st=v.stats||{},n=st.n||0;const goal=v.status==='edge candidate'?(v.confirm_from||50)+50:(n>=50&&v.status==='active'?150:50);
+  return `<div class="card vcard"><div class="top"><span class="name">${esc(v.id)}</span>${kindChip(v.kind)}<span style="margin-left:auto">${stChip(v.status)}</span></div>
+  <div class="prog"><i style="width:${Math.min(100,n/goal*100).toFixed(0)}%"></i></div><div class="small mut">${v.status==='retired'?esc(v.verdict||''):`${n} of ${goal} trades · ${esc(v.verdict||'')}`}</div>
+  <div class="vgrid"><div><div class="l">Win rate</div><div class="v">${n?(st.win_rate??0).toFixed(0)+'%':'–'}</div></div><div><div class="l">Avg per trade</div><div class="v ${cls(st.mean_pct)}">${n?pct(st.mean_pct,2):'–'}</div></div><div><div class="l">P&amp;L</div><div class="v ${cls(st.pnl_usd)}">${n?sgn(st.pnl_usd):'–'}</div></div></div>
+  ${st.ci_low!=null?`<div class="small dim" style="margin-top:6px">95% range for the average trade: ${pct(st.ci_low,2)} to ${pct(st.ci_high,2)}</div>`:''}
+  ${v.note?`<div class="rule">${esc(v.note)}</div>`:''}</div>`;
 }
 
-function strategy(){
-  const st=stats(),p=S.portfolio;const strat=S.strategies||{};
-  const K=(l,v,c='')=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div></div>`;
-  const rows=Object.entries(strat).map(([k,v])=>{const c=st.by[k]||[];const pnl=c.reduce((s,x)=>s+x.pnl_usd,0);const w=c.filter(x=>x.pnl_usd>0).length;return `<tr><td class="lead">${tags(k)}</td><td>${v.enabled?'<span class="pos">on</span>':'<span class="neg">off</span>'}${v.size_mult!=1?' · size ×'+v.size_mult:''}</td><td class="n">${c.length}</td><td class="n">${c.length?(w/c.length*100).toFixed(0)+'%':'–'}</td><td class="n ${cls(pnl)}">${c.length?sgn(pnl):'–'}</td><td class="why">${esc(v.desc)}</td></tr>`}).join('');
-  const tk=Object.entries(st.tokens).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{const[s,m]=k.split('|');return `<tr><td class="lead">${tok(s,m)}</td><td class="n ${cls(v)}">${sgn(v)}</td></tr>`}).join('');
-  const bt=S.backtest;
-  const btHtml=!bt?'<div class="empty">Backtest runs when the engine first starts.</div>':bt.error?`<div class="empty">Backtest failed: ${esc(bt.error)}</div>`:`<div class="small muted">${esc(bt.pools_tested)} pools · ${esc(bt.candle)} · run ${esc(tm(bt.ran_at))}</div><div class="scroll"><table class="stack"><thead><tr><th>Variant</th><th class="n">Trades</th><th class="n">Win rate</th><th class="n">Avg / trade</th><th class="n">Profit factor</th><th class="n">Portfolio at 8% size</th><th class="n">Max DD</th></tr></thead><tbody>${Object.entries(bt.results).map(([k,r])=>`<tr><td class="lead">${esc(k)}</td><td class="n">${r.trades}</td><td class="n">${r.win_rate??'–'}%</td><td class="n ${cls(r.avg_ret_pct)}">${pct(r.avg_ret_pct)}</td><td class="n">${r.profit_factor??'–'}</td><td class="n ${cls(r.portfolio_ret_pct_at_8pct_size)}">${pct(r.portfolio_ret_pct_at_8pct_size)}</td><td class="n">${r.max_dd_pct!=null?r.max_dd_pct+'%':'–'}</td></tr>`).join('')}</tbody></table></div><ul class="small muted">${bt.caveats.map(c=>'<li>'+esc(c)+'</li>').join('')}</ul>`;
-  return `<div class="note">With a few dozen trades or fewer, none of these numbers can show a real edge. Treat them as a description of what happened, not proof of what will happen.</div>
-  <div class="kpis">${K('Win rate',st.wr!=null?st.wr.toFixed(0)+'%':'–')}${K('Avg winning trade',st.avgW!=null?sgn(st.avgW)+' ('+pct(st.avgWp)+')':'–','pos')}${K('Avg losing trade',st.avgL!=null?sgn(st.avgL)+' ('+pct(st.avgLp)+')':'–','neg')}${K('Best trade',st.best?esc(st.best.symbol)+' '+sgn(st.best.pnl_usd):'–',st.best?cls(st.best.pnl_usd):'')}${K('Worst trade',st.worst?esc(st.worst.symbol)+' '+sgn(st.worst.pnl_usd):'–',st.worst?cls(st.worst.pnl_usd):'')}${K('Max drawdown',ddv(p.max_drawdown_pct),p.max_drawdown_pct?'neg':'')}${K('Avg holding time',st.hold!=null?Math.round(st.hold)+' min':'–')}${K('Wins / losses',st.wins+' / '+st.losses)}</div>
-  <div class="card"><h2>By strategy</h2><div class="scroll"><table class="stack"><thead><tr><th>Strategy</th><th>State</th><th class="n">Trades</th><th class="n">Win rate</th><th class="n">P&amp;L</th><th>Rules</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-  <div class="grid2"><div class="card"><h2>Backtest on recent candles</h2>${btHtml}</div><div class="card"><h2>Returns by token</h2>${tk?`<table><tbody>${tk}</tbody></table>`:'<div class="empty">No closed trades yet.</div>'}</div></div>
-  <div class="card"><h2>Strategy adjustments</h2>${(S.adjustments||[]).map(a=>`<div class="alert"><span class="t">${esc(tm(a.time))}</span><div>${esc(a.text)}</div></div>`).join('')||'<div class="empty">No adjustments yet.</div>'}</div>
-  <div class="card"><h2>Risk rules</h2><div class="small muted">Up to 5 positions, 5–12% of equity each (scaled by setup score), never more than 1.5% of pool liquidity, at least 30% cash. Stop-loss 15% (18% for EARLY); sell half at +35% (+40%), then trail 18% (22%) below the peak with a breakeven floor; time stop after 4 h (3 h) without +5%. New entries stop below $255 equity; everything closes below $225. Three losses in a row pause entries for 1 h. Filters reject mint/freeze authority still on, RugCheck danger flags, top holders above 35%, under $30k liquidity, thin liquidity vs market cap, likely wash trading, and tokens already up 20% in 5 min or 90% in 1 h.</div></div>`;
+function strategies(){
+  const vs=Object.values(S.versions||{}).sort((a,b)=>(b.stats?.n||0)-(a.stats?.n||0)),act=vs.filter(v=>v.status!=='retired'),ret=vs.filter(v=>v.status==='retired');
+  const ph1=S.phase1,bt=S.backtest;
+  return `<div class="note">With few trades, results are mostly luck. A version only gets a verdict after 50 trades, and only trades made after it started count.</div>
+  <h2>Running now</h2>${act.map(vcard).join('')||'<div class="card empty">Every version has been retired.</div>'}
+  <details class="fold" data-k="judge"><summary>How versions are judged<span class="chev"></span></summary><div class="in small mut">${esc(S.judge_text||'')}</div></details>
+  <details class="fold" data-k="retired"><summary>Retired versions ${chip(ret.length)}<span class="chev"></span></summary><div class="in">${ret.map(vcard).join('')||'<div class="small mut">None yet.</div>'}</div></details>
+  ${ph1?`<details class="fold" data-k="ph1"><summary>First 24 hours<span class="chev"></span></summary><div class="in small"><div class="kv"><span>Period</span><span>${esc(tm(ph1.start))} to ${esc(tm(ph1.end))}</span><span>Result</span><span>${usd(ph1.final_equity)} (${sgn(ph1.pnl_usd)})</span><span>Trades</span><span>${ph1.trades} (${ph1.wins} wins)</span><span>Cost model</span><span>${esc(ph1.cost_model)}</span></div></div></details>`:''}
+  ${bt&&bt.results?`<details class="fold" data-k="bt"><summary>Old backtest<span class="chev"></span></summary><div class="in small"><p class="mut" style="margin-top:0">Ran once before the first 24 hours, on coins that were already trending, so it flatters every strategy. The buy-and-hold row is broken by a bad price record.</p><table><tr><th>Variant</th><th class="r">Trades</th><th class="r">Avg</th><th class="r">Win</th></tr>${Object.entries(bt.results).filter(([k])=>!/hold/i.test(k)).map(([k,r])=>`<tr><td>${esc(k)}</td><td class="r">${r.trades}</td><td class="r ${cls(r.avg_ret_pct)}">${pct(r.avg_ret_pct)}</td><td class="r">${r.win_rate??'–'}%</td></tr>`).join('')}</table></div></details>`:''}`;
+}
+
+function market(){
+  const m=S.market||{},sig=S.signals||[],w=S.watchlist||[],rej=S.rejections||[],att=S.attention||[];
+  return `<div class="stats" style="margin-top:0"><div class="stat"><div class="l">Mood</div><div class="v" style="font-size:17px">${esc(m.regime||'–')}</div><div class="s">${esc(m.regime_note||'')}</div></div>
+  <div class="stat"><div class="l">SOL</div><div class="v" style="font-size:17px">${m.sol_price?usd(m.sol_price):'–'}</div><div class="s ${cls(m.sol_chg_h24)}">${pct(m.sol_chg_h24)} 24h</div></div>
+  <div class="stat"><div class="l">Watching</div><div class="v" style="font-size:17px">${m.monitored??'–'}</div><div class="s">${m.micro_hot??0} for micro</div></div></div>
+  <h2>Latest setups</h2><div class="list">${lim('sig',sig,15).map(x=>`<details class="row-d" data-k="sig-${esc(x.time+x.mint+(x.version||x.strategy))}"><summary class="row"><div class="main"><div class="t">${esc(x.symbol)} ${chip(x.version||x.strategy)}</div><div class="s">${esc(tm(x.time))} · ${esc(x.decision)}</div></div><span class="chev"></span></summary><div class="detail"><p style="margin-top:6px">${esc(x.reason)}</p>${x.url?`<p>${link(x.url,'Chart on DexScreener')}</p>`:''}</div></details>`).join('')||'<div class="empty">No setups yet.</div>'}</div>${more('sig',sig,15)}
+  <details class="fold" data-k="wl"><summary>Coins being watched ${chip(w.length)}<span class="chev"></span></summary><div class="in"><div class="list">${lim('wl',w,20).map(x=>`<div class="row"><div class="main"><div class="t">${link(x.url,x.symbol)} ${chip(x.status,x.status==='rejected'?'bad':'')}</div><div class="s">${esc((x.reasons||[])[0]||'')}</div></div><div class="r"><div class="t ${cls(x.chg_h1)}">${pct(x.chg_h1)}</div><div class="s">${usd(x.liq,0)} liq</div></div></div>`).join('')}</div>${more('wl',w,20)}</div></details>
+  <details class="fold" data-k="rej"><summary>Why coins were skipped ${chip(rej.length)}<span class="chev"></span></summary><div class="in"><div class="list">${lim('rej',rej,20).map(x=>`<div class="row" style="align-items:flex-start"><div class="main"><div class="t">${link(x.url,x.symbol)}</div><div class="s" style="white-space:normal">${esc((x.reasons||[]).join(' · '))}</div></div></div>`).join('')||'<div class="empty">None.</div>'}</div>${more('rej',rej,20)}</div></details>
+  <details class="fold" data-k="att"><summary>Paid promotions seen ${chip(att.length)}<span class="chev"></span></summary><div class="in"><p class="small mut" style="margin-top:0">DexScreener boosts and new profiles are paid placements, so they count as a weak signal only.</p><div class="list">${lim('att',att,15).map(a=>`<div class="row"><div class="main"><div class="t">${link(a.url,a.symbol||short(a.mint))}</div><div class="s">${esc(a.kind)}</div></div><div class="r"><div class="t ${cls(a.chg_h1)}">${pct(a.chg_h1)}</div><div class="s">${a.liq?usd(a.liq,0)+' liq':''}</div></div></div>`).join('')}</div>${more('att',att,15)}</div></details>
+  <details class="fold" data-k="na"><summary>Data this test can't see<span class="chev"></span></summary><div class="in small mut">X and Telegram need paid or signed-in access. Reddit blocks GitHub's servers. Wallet tracking needs a paid on-chain indexer. None of these are simulated.</div></details>`;
 }
 
 function system(){
-  const h=S.health||{},apis=h.apis||{};
-  const fresh=h.last_loop?(Date.now()-new Date(h.last_loop))/60000:1e9;
-  return `<div class="grid2"><div class="card"><h2>Engine</h2><div class="kv"><span>Status</span><b>${esc(h.status)}</b><span>Last market check</span><b>${esc(tm(h.last_loop))} (${esc(ago(h.last_loop))})</b><span>Last discovery scan</span><b>${esc(ago(h.last_discovery))}</b><span>Last upload to dashboard</span><b>${esc(ago(h.last_commit))}</b><span>Last trade</span><b>${esc(h.last_trade?tm(h.last_trade):'none')}</b><span>Current runner started</span><b>${esc(tm(h.run_started))}</b><span>Market regime</span><b>${esc(S.market.regime||'–')}</b><span>Tokens monitored</span><b>${esc(S.market.monitored??'–')}</b><span>Dashboard fetched</span><b>${lastFetch?esc(lastFetch.toLocaleTimeString()):'–'}${fetchErr?' <span class="neg">('+esc(fetchErr)+')</span>':''}</b></div>
-  <p class="small muted">The engine runs on free GitHub Actions runners, checks open positions every ~60 s, scans for new tokens every 3 min and uploads its state every 5 min. Each runner lasts ~5h40m and the next one takes over, so short gaps can occur and are listed below.${fresh>12?' <b class="neg">No market check in the last '+Math.round(fresh)+' min.</b>':''}</p></div>
-  <div class="card"><h2>Data sources</h2><table class="stack"><thead><tr><th>API</th><th>State</th><th>Last OK</th><th class="n">Calls</th><th>Last error</th></tr></thead><tbody>${Object.entries(apis).map(([k,a])=>`<tr><td class="lead">${esc(k)}</td><td><span class="dot ${a.ok?'ok':a.fails>3?'bad':'warn'}"></span> ${a.ok?'ok':'failing ×'+esc(a.fails)}</td><td class="small">${esc(ago(a.last_ok))}</td><td class="n">${esc(a.calls)}</td><td class="small muted">${esc(a.last_error||'')}</td></tr>`).join('')}</tbody></table></div></div>
-  <div class="grid2"><div class="card"><h2>Monitoring interruptions</h2>${(h.interruptions||[]).map(i=>`<div class="alert"><span class="t">${esc(i.minutes)} min</span><div>${esc(tm(i.from))} → ${esc(tm(i.to))}: no checks, stops or trades ran</div></div>`).join('')||'<div class="empty">None recorded.</div>'}</div>
-  <div class="card"><h2>Errors and failed executions</h2>${(h.errors||[]).slice(0,40).map(e=>`<div class="alert"><span class="t">${esc(tm(e.time))}</span><div class="small">${esc(e.text)}</div></div>`).join('')||'<div class="empty">None.</div>'}</div></div>`;
-}
-
-function alertsList(n){
-  const seen=+(localStorage.getItem('seenAlert')||0);
-  return (S.alerts||[]).slice(0,n).map(a=>`<div class="alert ${new Date(a.time)>seen?'new':''}"><span class="t">${esc(tm(a.time))}</span><div><span class="tag">${esc(a.type.replace(/_/g,' '))}</span> ${a.url?link(a.url,a.text):esc(a.text)}</div></div>`).join('')||'<div class="empty">No alerts yet.</div>';
-}
-function alerts(){
+  const h=S.health||{},apis=h.apis||{},p=S.portfolio,cm=S.cost_model;
+  const mins=h.last_loop?(Date.now()-new Date(h.last_loop))/60000:1e9;
   const perm=typeof Notification!=='undefined'?Notification.permission:'unsupported';
-  return `<div class="card"><h2>Alerts <small>buys, sells, stop-losses, take-profits, big moves, new setups, strategy changes, outages</small></h2><div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap"><button id="notif">${perm==='granted'?'Browser alerts on':'Turn on browser alerts'}</button><button id="mark">Mark all as seen</button></div><div class="small muted" style="margin-bottom:8px">Browser alerts fire only while this page is open in a tab.</div>${alertsList(OPEN.al?300:narrow()?40:300)}${!OPEN.al&&narrow()&&(S.alerts||[]).length>40?`<button class="more" data-more="al">Show all ${S.alerts.length}</button>`:''}</div>`;
+  return `<div class="card"><div class="kv"><span>Engine</span><span>${mins<12?'<span class="pos">Running</span>':'<span class="neg">Silent for '+Math.round(mins)+' min</span>'}</span><span>Last check</span><span>${esc(ago(h.last_loop))}</span><span>Last upload</span><span>${esc(ago(h.last_commit))}</span><span>Runner started</span><span>${esc(tm(h.run_started))}</span><span>Mode</span><span>${S.experiment.mode==='open-ended'?'Open-ended, no end date':'24-hour test'}</span>${p.halted?`<span>Entries</span><span class="neg">Halted: ${esc(p.halt_reason)}</span>`:''}</div>
+  <p class="small dim" style="margin:10px 0 0">Runs on free GitHub Actions runners that hand over every ~5h40m. Positions are checked every 15–60 s and the state uploads every 5 min.</p></div>
+  <h2>Costs so far</h2><div class="card"><div class="kv"><span>Phantom fees</span><span>${usd(p.phantom_fees_usd||0,3)}</span><span>Network fees</span><span>${usd(p.network_fees_usd||0,3)}</span><span>Slippage and impact</span><span>${usd(p.slippage_usd||0,3)}</span><span>Failed transactions</span><span>${p.failed_tx||0} (fees ${usd(p.failed_fee_usd||0,3)})</span><span>Dropped transactions</span><span>${p.dropped_tx||0}</span><span>All fees, both phases</span><span>${usd(p.fees_usd||0,2)}</span></div></div>
+  ${cm?`<details class="fold" data-k="costs"><summary>How costs are modelled<span class="chev"></span></summary><div class="in"><p class="small mut" style="margin:0 0 10px">${esc(cm.route)}</p><div class="kv small">${cm.items.map(i=>`<span>${esc(i.item)}</span><span>${esc(i.value)}${i.source?`<br><span class="dim">${esc(i.source)}</span>`:''}</span>`).join('')}</div><p class="small dim" style="margin:10px 0 0">Fee figures checked ${esc(cm.checked)}.</p></div></details>`:''}
+  <h2>Data sources</h2><div class="list">${Object.entries(apis).map(([k,a])=>`<div class="row"><span class="dot ${a.ok?'ok':a.fails>3?'bad':'warn'}"></span><div class="main"><div class="t">${esc(k)}</div><div class="s">${a.ok?'OK · '+esc(ago(a.last_ok)):'Failing ×'+esc(a.fails)+(a.last_error?' · '+esc(String(a.last_error).split(' ').slice(1).join(' ')):'')}</div></div><div class="r s">${esc(a.calls)} calls</div></div>`).join('')}</div>
+  <details class="fold" data-k="gaps"><summary>Monitoring gaps ${chip((h.interruptions||[]).length)}<span class="chev"></span></summary><div class="in"><div class="list">${(h.interruptions||[]).map(i=>`<div class="row"><div class="main"><div class="t">${esc(i.minutes)} min</div><div class="s">${esc(tm(i.from))} to ${esc(tm(i.to))}</div></div></div>`).join('')||'<div class="empty">None.</div>'}</div></div></details>
+  <details class="fold" data-k="errs"><summary>Errors ${chip((h.errors||[]).length)}<span class="chev"></span></summary><div class="in"><div class="list">${(h.errors||[]).slice(0,30).map(e=>`<div class="row" style="align-items:flex-start"><div class="main"><div class="small" style="white-space:normal">${esc(e.text)}</div><div class="s">${esc(tm(e.time))}</div></div></div>`).join('')||'<div class="empty">None.</div>'}</div></div></details>
+  <details class="fold" data-k="alerts"><summary>All activity ${chip((S.alerts||[]).length)}<span class="chev"></span></summary><div class="in"><div class="list">${lim('al',S.alerts||[],40).map(alertRow).join('')}</div>${more('al',S.alerts||[],40)}</div></details>
+  <div class="card toggle" style="margin-top:10px"><div><div style="font-weight:600">Browser alerts</div><div class="small mut">Only while this page is open.</div></div><button class="btn" id="notif" style="width:auto;margin:0;padding:10px 14px">${perm==='granted'?'On':'Turn on'}</button></div>`;
 }
 
 let lastNotified=+(localStorage.getItem('lastNotified')||Date.now());
 function notify(){
   if(typeof Notification==='undefined'||Notification.permission!=='granted')return;
   const fresh=(S.alerts||[]).filter(a=>new Date(a.time)>lastNotified&&a.type!=='move').slice(0,5);
-  for(const a of fresh.reverse()){try{new Notification('Paper trader: '+a.type.replace(/_/g,' '),{body:a.text})}catch(e){}}
+  for(const a of fresh.reverse()){try{new Notification('Paper trader: '+(a.type||'').replace(/_/g,' '),{body:a.text})}catch(e){}}
   if(fresh.length){lastNotified=Date.now();localStorage.setItem('lastNotified',lastNotified)}
 }
 
 function render(){
-  const tab=(location.hash||'#overview').slice(1);
-  $('nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===tab?'on':''}">${l}</a>`).join('');
-  if(!S){$('app').innerHTML=`<div class="empty">${fetchErr?'Could not load state yet ('+esc(fetchErr)+'). The engine may not have uploaded its first state; this page retries every minute.':'Loading…'}</div>`;return}
+  let tab=(location.hash||'#home').slice(1);tab=ALIAS[tab]||tab;if(!TABS.some(t=>t[0]===tab))tab='home';
+  $('tabs').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===tab?'on':''}"${k===tab?' aria-current="page"':''}><svg viewBox="0 0 24 24">${ICON[k]}</svg>${l}</a>`).join('');
+  $('toptabs').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===tab?'on':''}">${l}</a>`).join('');
+  if(!S){$('app').innerHTML=`<div class="empty">${fetchErr?'Could not load the latest state ('+esc(fetchErr)+'). Retrying every minute.':'Loading…'}</div>`;return}
   const h=S.health||{},mins=h.last_loop?(Date.now()-new Date(h.last_loop))/60000:1e9;
   const dc=S.experiment.status==='finished'?'warn':mins<12?'ok':mins<30?'warn':'bad';
-  $('status').innerHTML=`<span class="dot ${dc}"></span><span>${S.experiment.status==='finished'?'Experiment finished':mins<12?'Engine running':h.last_loop?'Engine silent '+Math.round(mins)+' min':'Engine not started'} · market checked ${esc(ago(h.last_loop))}<span class="hide-s"> · page refreshes every 60 s</span></span>`;
-  const f={overview,positions,trades,intel,strategy,system,alerts}[tab]||overview;
-  $('app').innerHTML=f();
-  if(tab==='overview'||!tab){chart()}
-  const nb=$('notif');if(nb)nb.onclick=async()=>{try{await Notification.requestPermission()}catch(e){}render()};
+  $('live').innerHTML=`<span class="dot ${dc}"></span>${S.experiment.status==='finished'?'Finished':mins<12?'Live':'Silent'} · ${esc(ago(h.last_loop))}`;
+  const keep=[...document.querySelectorAll('details[open][data-k]')].map(d=>d.dataset.k);
+  $('app').innerHTML={home,trades,strategies,market,system}[tab]();
+  for(const k of keep){const d=[...document.querySelectorAll('details[data-k]')].find(x=>x.dataset.k===k);if(d)d.open=true}
+  if(tab==='home')chart();
   for(const b of document.querySelectorAll('[data-more]'))b.onclick=()=>{OPEN[b.dataset.more]=1;render()};
-  $('nav').querySelector('.on')?.scrollIntoView({block:'nearest',inline:'nearest'});
-  const mb=$('mark');if(mb)mb.onclick=()=>{localStorage.setItem('seenAlert',Date.now());render()};
+  for(const b of document.querySelectorAll('[data-seg]'))b.onclick=()=>{tradeSeg=b.dataset.seg;render()};
+  const nb=$('notif');if(nb)nb.onclick=async()=>{try{await Notification.requestPermission()}catch(e){}render()};
 }
-addEventListener('hashchange',render);
-const ro=new ResizeObserver(()=>{if($('eq'))chart()});ro.observe(document.body);
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+new ResizeObserver(()=>{if($('eq'))chart()}).observe(document.body);
 load();setInterval(load,60000);
 }
 </script>

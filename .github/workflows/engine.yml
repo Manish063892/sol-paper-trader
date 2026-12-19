@@ -1,7 +1,7 @@
 name: paper-trader
 
 # Paper trading only. This job never signs or sends a transaction and holds no keys.
-# Each run loops for ~5h45m, then hands off. The cron keeps one run queued so the
+# Open-ended run (phase 2). Each run loops for ~5h40m, then hands off. The cron keeps one run queued so the
 # next one starts as soon as the current one ends (concurrency group below).
 
 on:
@@ -38,14 +38,5 @@ jobs:
             git clean -fdq
           fi
 
-      - name: Check whether the experiment already finished
-        id: done
-        run: |
-          if [ -f data/state.json ] && python3 -c "import json,sys; sys.exit(0 if json.load(open('data/state.json'))['experiment']['status']=='finished' else 1)"; then
-            echo "finished=true" >> "$GITHUB_OUTPUT"
-            echo "Experiment finished. Disable this workflow in the Actions tab to stop these short runs."
-          fi
-
       - name: Run engine
-        if: steps.done.outputs.finished != 'true'
         run: python3 -u engine/engine.py --data-dir data --run-seconds 20400

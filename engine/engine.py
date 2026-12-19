@@ -14,6 +14,7 @@ import argparse
 import json
 import math
 import os
+import random
 import re
 import statistics
 import subprocess
@@ -33,13 +34,31 @@ EXPERIMENT_HOURS = 24.0
 SOL_MINT = "So11111111111111111111111111111111111111112"
 USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
 
-PRICE_LOOP_SEC = 60          # refresh open positions + quick checks
+TICK_SEC = 15                # micro-trade scan + micro position checks
+PRICE_LOOP_SEC = 60          # refresh swing positions + risk checks
 DISCOVERY_EVERY_SEC = 180    # full scan for new opportunities
 COMMIT_EVERY_SEC = 300       # push state for the dashboard
 
-NETWORK_FEE_USD = 0.03       # base + priority fee per simulated swap (estimate)
-LATENCY_SLIP = 0.010         # extra 1% adverse move between signal and fill
-FALLBACK_COST = 0.0125       # AMM fee + slippage when no Jupiter quote is available
+# --- Execution cost model: a Phantom wallet swap (Jupiter-routed) -----------------
+# Sources (checked Dec 19, 2026):
+#  * Phantom help centre: 0.85% aggregator fee on swaps.
+#  * Solana docs: base fee 5,000 lamports per signature; priority fee = CU price x CU limit.
+#  * Pump.fun fee schedule (via BloFin, CryptoBriefing): bonding curve 1.25% (0.95% protocol +
+#    0.30% creator); 0.45% app/web platform fee since Oct 17, 2026; PumpSwap pool fee
+#    0.30%-1.25% by market cap. Pool / curve fees are inside the Jupiter quote's output.
+PHANTOM_FEE = 0.0085         # charged on every simulated swap, buy and sell
+BASE_FEE_LAMPORTS = 5000     # one signature
+SWAP_CU_LIMIT = 300000       # compute-unit limit a wallet typically requests for a routed swap
+PRIORITY_FLOOR_SOL = 0.0001  # wallets' "auto" priority fee rarely goes lower on busy memecoin pools
+PRIORITY_CAP_SOL = 0.005
+PRIORITY_FALLBACK_SOL = 0.0005   # used when the live fee sample is unavailable
+ATA_RENT_SOL = 0.00203928    # token-account rent, locked on first buy, returned when the account is closed
+DELAY_RANGE = (2.0, 6.0)     # seconds between decision and the transaction landing
+DROP_RATE = 0.05             # share of transactions that never land (expired blockhash); no fee charged
+SLIP_BUY = 0.03              # slippage tolerance on buys (min-out vs the quote you saw)
+SLIP_SELL = 0.05             # on normal sells
+SLIP_STOP = 0.10             # on stop-loss / risk exits (sell at almost any price)
+FALLBACK_COST = 0.021        # valuation only: pool fee + Phantom fee + impact when no quote
 
 RISK = {
     "max_open": 5,
@@ -48,10 +67,12 @@ RISK = {
     "min_frac": 0.05,
     "max_frac": 0.12,
     "max_liq_frac": 0.015,         # never more than 1.5% of pool liquidity
-    "halt_equity_frac": 0.85,      # stop new entries below 85% of start
-    "flatten_equity_frac": 0.75,   # close everything below 75% of start
-    "loss_streak_pause": 3,
-    "pause_minutes": 60,
+    "halt_equity_frac": 0.70,      # stop new entries below 70% of the original $300 (needs a person to restart)
+    "flatten_equity_frac": 0.65,   # close everything below 65% of the original $300
+    "loss_streak_pause": 5,
+    "pause_minutes": 30,
+    "day_loss_frac": 0.08,         # equity down 8% from its 24h high: pause entries 3 h
+    "day_pause_minutes": 180,
     "cooldown_minutes": 120,       # no re-entry into same token after exit
     "min_trade_usd": 10.0,
 }
@@ -69,6 +90,67 @@ STRATEGIES = {
     "DIP": "Pullback in an uptrend: strong 6h/24h trend, short 1h dip, and a 5m bounce with buyers returning.",
     "ATTN": "Attention + volume: token recently paid for DexScreener promotion or a profile, AND shows real volume/buying. Paid promotion alone is never a reason.",
 }
+
+# ----------------------------------------------------------------------------
+# Micro trades and strategy versions (pre-registered; the engine never invents new rules)
+# ----------------------------------------------------------------------------
+MICRO = {"max_open": 6, "frac": 0.04, "min_usd": 10.0, "max_usd": 15.0, "max_liq_frac": 0.01}
+MICRO_COOLDOWN_MIN = 20
+
+
+def _mx(stop, tp, arm, trail, minutes):
+    return {"stop": stop, "tp1": tp, "tp1_frac": 1.0, "tp2": 99.0, "tp2_frac": 1.0, "trail": trail,
+            "trail_arm": arm, "time_h": minutes / 60, "time_min_gain": 99.0, "max_h": minutes / 60}
+
+
+VERSIONS = {
+    # swing strategies: same entry rules as the first 24 h, now with realistic Phantom fills
+    "MOMO": [{"v": 2, "kind": "swing", "exits": EXITS["default"], "entry": {},
+              "note": "Same rules as v1; v2 starts with realistic Phantom fills."}],
+    "EARLY": [{"v": 2, "kind": "swing", "exits": EXITS["EARLY"], "entry": {},
+               "note": "Same rules as v1; v2 starts with realistic Phantom fills."}],
+    "DIP": [{"v": 2, "kind": "swing", "exits": EXITS["default"], "entry": {},
+             "note": "Same rules as v1; v2 starts with realistic Phantom fills."}],
+    "ATTN": [{"v": 2, "kind": "swing", "exits": EXITS["default"], "entry": {},
+              "note": "Same rules as v1; v2 starts with realistic Phantom fills."}],
+    # micro strategies: small size, minutes-long holds
+    "BURST": [
+        {"v": 1, "kind": "micro", "exits": _mx(0.05, 0.08, 0.05, 0.03, 15),
+         "entry": {"r3": [0.02, 0.08], "r1": 0.003, "bs": 1.4, "volx": 2.0, "h1": [0, 40]},
+         "note": "Buy a fresh 3-minute push (+2% to +8%) that is still rising, with buyers outnumbering sellers 1.4:1 and 5-minute volume at 2x the hour's pace. Take profit +8%, stop -5%, trail 3% after +5%, out after 15 min."},
+        {"v": 2, "kind": "micro", "exits": _mx(0.06, 0.12, 0.07, 0.04, 25),
+         "entry": {"r3": [0.02, 0.10], "r1": 0.005, "bs": 1.8, "volx": 3.0, "h1": [0, 60]},
+         "note": "Stricter push (1.8 buys per sell, 3x volume) with wider exits: +12% / -6%, trail 4% after +7%, out after 25 min."},
+    ],
+    "PULLBACK": [
+        {"v": 1, "kind": "micro", "exits": _mx(0.05, 0.06, 0.04, 0.03, 20),
+         "entry": {"h1": [10, 80], "dd": [0.04, 0.10], "r1": 0.003, "bs": 1.1},
+         "note": "Coin up 10-80% this hour pulls back 4-10% from its 10-minute high, then ticks up again with buyers in charge. +6% / -5%, trail 3% after +4%, out after 20 min."},
+        {"v": 2, "kind": "micro", "exits": _mx(0.06, 0.09, 0.05, 0.035, 30),
+         "entry": {"h1": [15, 80], "dd": [0.06, 0.14], "r1": 0.005, "bs": 1.2},
+         "note": "Deeper pullback (6-14%) in a stronger hour, wider exits: +9% / -6%, out after 30 min."},
+    ],
+    "VOLSPIKE": [
+        {"v": 1, "kind": "micro", "exits": _mx(0.04, 0.07, 0.04, 0.025, 10),
+         "entry": {"volx6": 4.0, "flat3": 0.02, "bs": 1.5},
+         "note": "5-minute volume at 4x its 6-hour pace while price has barely moved (under 2% in 3 min) and buyers lead 1.5:1. +7% / -4%, out after 10 min."},
+        {"v": 2, "kind": "micro", "exits": _mx(0.05, 0.10, 0.05, 0.03, 15),
+         "entry": {"volx6": 6.0, "flat3": 0.015, "bs": 2.0},
+         "note": "Bigger spike (6x) with 2 buys per sell, wider exits: +10% / -5%, out after 15 min."},
+    ],
+}
+MICRO_DESC = {
+    "BURST": "Micro: ride a fresh 3-minute push that is still accelerating.",
+    "PULLBACK": "Micro: buy a short pullback inside a strong hourly move once it turns back up.",
+    "VOLSPIKE": "Micro: a sudden volume spike before price has moved.",
+}
+JUDGE = {"min_trades": 50, "early_trades": 20, "max_trades": 150, "confirm_trades": 50}
+JUDGE_TEXT = ("Each version is judged only on its own closed trades, after all costs. "
+              "It needs 50 trades before any verdict. Retired early if, after 20 trades, even the optimistic end of its "
+              "95% range is below zero. At 50 trades: retired if the average trade loses money; an 'edge candidate' if the "
+              "pessimistic end of the 95% range is above zero; otherwise it keeps running to 150 trades and is retired if it "
+              "still hasn't shown an edge. An edge candidate must then stay profitable over 50 fresh trades to count as "
+              "confirmed (on paper). When a version retires, the next pre-written version of that strategy starts from zero.")
 
 UA = "sol-paper-trader/1.0 (paper trading research bot)"
 
@@ -103,6 +185,7 @@ class Http:
         "api.rugcheck.xyz": 1.0,
         "lite-api.jup.ag": 1.1,
         "www.reddit.com": 3.0,
+        "api.mainnet-beta.solana.com": 0.3,
     }
     API_NAMES = {
         "api.dexscreener.com": "DexScreener",
@@ -110,6 +193,7 @@ class Http:
         "api.rugcheck.xyz": "RugCheck",
         "lite-api.jup.ag": "Jupiter",
         "www.reddit.com": "Reddit",
+        "api.mainnet-beta.solana.com": "Solana RPC",
     }
 
     def __init__(self, health, fetcher=None):
@@ -130,6 +214,34 @@ class Http:
             a["ok"] = False
             a["fails"] = a.get("fails", 0) + 1
             a["last_error"] = f"{iso()} {str(err)[:160]}"
+
+    def post_json(self, url, payload, timeout=15):
+        host = urllib.parse.urlparse(url).hostname
+        if self.fetcher:
+            try:
+                data = self.fetcher(url, payload)
+                self._mark(host, data is not None, None if data is not None else "no data")
+                return data
+            except Exception as e:  # noqa
+                self._mark(host, False, e)
+                return None
+        gap = self.MIN_GAP.get(host, 0.2)
+        wait = self.last.get(host, 0) + gap - time.time()
+        if wait > 0:
+            time.sleep(wait)
+        self.last[host] = time.time()
+        try:
+            req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST",
+                                         headers={"User-Agent": UA, "Content-Type": "application/json", "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            self._mark(host, True)
+            return data
+        except urllib.error.HTTPError as e:
+            self._mark(host, False, f"HTTP {e.code}")
+        except Exception as e:  # noqa
+            self._mark(host, False, repr(e))
+        return None
 
     def get(self, url, retries=2, timeout=20):
         host = urllib.parse.urlparse(url).hostname
@@ -293,6 +405,25 @@ class Market:
             return d
         return None
 
+    # --- Solana RPC: live priority fees paid on this pool ---
+    def priority_fee_sol(self, pool):
+        """Median/75th-percentile priority fee recently paid by transactions writing to `pool`.
+        Returns (sol, note)."""
+        if not pool:
+            return None, "no pool address"
+        d = self.http.post_json("https://api.mainnet-beta.solana.com",
+                                {"jsonrpc": "2.0", "id": 1, "method": "getRecentPrioritizationFees", "params": [[pool]]})
+        rows = (d or {}).get("result") if isinstance(d, dict) else None
+        if not isinstance(rows, list) or not rows:
+            return None, "RPC unavailable"
+        fees = sorted(fnum(r.get("prioritizationFee"), 0) for r in rows if isinstance(r, dict))
+        nz = [f for f in fees if f > 0]
+        if not nz:
+            return 0.0, "no priority fees paid on this pool recently"
+        p75 = nz[min(len(nz) - 1, int(len(nz) * 0.75))]
+        lamports = p75 * SWAP_CU_LIMIT / 1e6   # micro-lamports per CU x CU limit
+        return lamports / 1e9, f"75th percentile of {len(nz)} recent slots: {p75:,.0f} micro-lamports/CU"
+
     # --- Reddit (best effort; often blocked from cloud IPs) ---
     def reddit_new(self, sub):
         d = self.http.get(f"https://www.reddit.com/r/{sub}/new.json?limit=50", retries=0)
@@ -334,7 +465,7 @@ def new_state():
         "market": {}, "backtest": None,
         "wallet_tracking": {"status": "unavailable", "note": "Ranking profitable Solana wallets needs an on-chain indexer (e.g. a Helius or Birdeye API key). None is configured, so wallet tracking and copy trading are OFF and nothing about wallets is simulated."},
         "health": {"status": "starting", "apis": {}, "interruptions": [], "errors": [], "runs": []},
-        "seq": 0,
+        "seq": 0, "versions": {}, "failed_txs": [],
     }
 
 
@@ -352,6 +483,14 @@ class Engine:
         self.gt_cache = {}   # mint -> gecko pool info
         self.safety_cache = {}  # mint -> (ts, result)
         self.rej_seen = {}
+        self.rng = random.Random()
+        self.sleep = time.sleep if clock is None else (lambda s: None)
+        self.prio_cache = {}    # pool -> (ts, priority_sol, note)
+        self.ticks = {}         # mint -> [(ts, price)] sampled every TICK_SEC
+        self.hot = {}           # mint -> candidate eligible for micro trades
+        self.micro_pending = {} # (mint, version) -> ts first seen
+        self.last_fail = None
+        self.migrate()
 
     # ---------------- persistence ----------------
     def load(self):
@@ -427,7 +566,7 @@ class Engine:
                 v = pos["remaining_qty"] * (pos.get("last_price") or pos["entry_price"]) * (1 - FALLBACK_COST)
             val += v
             cost += pos["remaining_cost"]
-        eq = p["cash"] + val
+        eq = p["cash"] + val + p.get("rent_locked_usd", 0)
         p["equity"] = round(eq, 4)
         p["invested"] = round(cost, 4)
         p["market_value"] = round(val, 4)
@@ -438,7 +577,7 @@ class Engine:
         p["drawdown_pct"] = round(dd, 3)
         return eq
 
-    # ---------------- simulated execution ----------------
+    # ---------------- simulated execution (Phantom-style swap) ----------------
     def _decimals(self, mint):
         if mint in self.mk.decimals:
             return self.mk.decimals[mint]
@@ -447,48 +586,133 @@ class Engine:
             self.mk.jup_token_info(mint)
         return self.mk.decimals.get(mint)
 
-    def sim_buy(self, mint, usd, ref_price, liq):
-        """Returns dict(qty, price, fee, impact_pct, method, slip_cost) or None."""
-        dec = self._decimals(mint)
-        if self.sol_price and dec is not None:
-            lamports = usd / self.sol_price * 1e9
-            q = self.mk.jup_quote(SOL_MINT, mint, lamports)
-            if q:
-                out = int(q["outAmount"]) / (10 ** dec)
-                impact = abs(fnum(q.get("priceImpactPct"), 0)) * 100
-                qty = out * (1 - LATENCY_SLIP)
-                spend = usd + NETWORK_FEE_USD
-                price = usd / qty
-                slip_cost = max(0.0, usd - qty * ref_price) if ref_price else 0.0
-                return {"qty": qty, "price": price, "fee": NETWORK_FEE_USD, "impact_pct": round(impact, 3),
-                        "method": "Jupiter quote (simulated fill, 1% latency haircut)", "spend": spend, "slip_cost": slip_cost}
-        if not ref_price:
-            return None
-        impact = min(0.15, 2 * usd / max(liq or 1, 1))
-        price = ref_price * (1 + FALLBACK_COST + impact + LATENCY_SLIP)
-        qty = usd / price
-        return {"qty": qty, "price": price, "fee": NETWORK_FEE_USD, "impact_pct": round(impact * 100, 3),
-                "method": "DexScreener price + modeled cost (no Jupiter quote)", "spend": usd + NETWORK_FEE_USD,
-                "slip_cost": usd - qty * ref_price}
+    def network_fee(self, pool):
+        """Base + priority fee in SOL for one swap transaction on this pool, with a note."""
+        cache = self.prio_cache.get(pool)
+        if cache and self.clock() - cache[0] < 120:
+            pr, note = cache[1], cache[2]
+        else:
+            pr, note = self.mk.priority_fee_sol(pool)
+            if pr is None:
+                pr, note = PRIORITY_FALLBACK_SOL, f"fallback {PRIORITY_FALLBACK_SOL} SOL ({note})"
+            self.prio_cache[pool] = (self.clock(), pr, note)
+        pr = min(PRIORITY_CAP_SOL, max(PRIORITY_FLOOR_SOL, pr))
+        sol = BASE_FEE_LAMPORTS / 1e9 + pr
+        self.state.setdefault("cost_live", {})["last_priority"] = {"time": iso(self.clock()), "sol": round(sol, 7), "note": note}
+        return sol, note
 
-    def quote_sell(self, mint, qty, ref_price, liq):
-        """Value of selling qty now. Returns dict(usd, price, impact_pct, method) or None."""
+    @staticmethod
+    def _route(q):
+        labels = []
+        for r in (q or {}).get("routePlan") or []:
+            lab = ((r or {}).get("swapInfo") or {}).get("label")
+            if lab and lab not in labels:
+                labels.append(lab)
+        return " > ".join(labels) or "Jupiter route"
+
+    def _land(self, kind):
+        """Wait the execution delay, then decide whether the transaction landed at all."""
+        delay = self.rng.uniform(*DELAY_RANGE)
+        self.sleep(delay)
+        dropped = self.rng.random() < DROP_RATE
+        return delay, dropped
+
+    def _failed_tx(self, kind, symbol, why, fee_usd):
+        p = self.state["portfolio"]
+        key = "dropped_tx" if fee_usd == 0 else "failed_tx"
+        p[key] = p.get(key, 0) + 1
+        if fee_usd:
+            p["cash"] -= fee_usd
+            p["fees_usd"] += fee_usd
+            p["network_fees_usd"] = p.get("network_fees_usd", 0) + fee_usd
+            p["failed_fee_usd"] = p.get("failed_fee_usd", 0) + fee_usd
+        rec = {"time": iso(self.clock()), "side": kind, "symbol": symbol, "why": why, "fee_usd": round(fee_usd, 4)}
+        self.state.setdefault("failed_txs", []).insert(0, rec)
+        del self.state["failed_txs"][200:]
+        self.alert("failed_tx", f"Simulated {kind} of {symbol} did not go through: {why}" + (f" (network fee ${fee_usd:.3f} still paid)" if fee_usd else ""), "warn")
+
+    def sim_buy(self, cand, usd):
+        """Simulate a Phantom swap SOL -> token. Returns fill dict, or None (with reason in self.last_fail)."""
+        mint = cand["mint"]
+        self.last_fail = None
         dec = self._decimals(mint)
-        if self.sol_price and dec is not None and qty > 0:
-            q = self.mk.jup_quote(mint, SOL_MINT, qty * (10 ** dec))
-            if q:
-                sol_out = int(q["outAmount"]) / 1e9
-                usd = sol_out * self.sol_price * (1 - LATENCY_SLIP) - NETWORK_FEE_USD
-                impact = abs(fnum(q.get("priceImpactPct"), 0)) * 100
-                return {"usd": max(usd, 0.0), "price": max(usd, 0) / qty, "impact_pct": round(impact, 3),
-                        "method": "Jupiter quote (simulated fill, 1% latency haircut)", "fee": NETWORK_FEE_USD}
-        if not ref_price:
+        if not self.sol_price or dec is None:
+            self.last_fail = "No SOL price or token decimals: a wallet couldn't route this swap"
             return None
-        gross = qty * ref_price
-        impact = min(0.3, 2 * gross / max(liq or 1, 1))
-        usd = gross * (1 - FALLBACK_COST - impact - LATENCY_SLIP) - NETWORK_FEE_USD
-        return {"usd": max(usd, 0.0), "price": max(usd, 0) / qty if qty else 0, "impact_pct": round(impact * 100, 3),
-                "method": "DexScreener price + modeled cost (no Jupiter quote)", "fee": NETWORK_FEE_USD}
+        fee_sol, fee_note = self.network_fee(cand.get("pair"))
+        fee_usd = fee_sol * self.sol_price
+        phantom_usd = usd * PHANTOM_FEE
+        lamports = (usd - phantom_usd) / self.sol_price * 1e9
+        q0 = self.mk.jup_quote(SOL_MINT, mint, lamports, slippage_bps=int(SLIP_BUY * 1e4))
+        if not q0:
+            self.last_fail = "No Jupiter route for this swap"
+            return None
+        out0 = int(q0["outAmount"]) / (10 ** dec)
+        delay, dropped = self._land("BUY")
+        if dropped:
+            self._failed_tx("BUY", cand["symbol"], f"transaction dropped after {delay:.1f}s (not landed, no fee)", 0.0)
+            self.last_fail = "Transaction dropped"
+            return None
+        q1 = self.mk.jup_quote(SOL_MINT, mint, lamports, slippage_bps=int(SLIP_BUY * 1e4)) or q0
+        out1 = int(q1["outAmount"]) / (10 ** dec)
+        move = out1 / out0 - 1 if out0 else 0
+        if out1 < out0 * (1 - SLIP_BUY):
+            self._failed_tx("BUY", cand["symbol"], f"price moved {(-move)*100:.1f}% against us in {delay:.1f}s, past the {SLIP_BUY*100:.0f}% slippage limit", fee_usd)
+            self.last_fail = "Slippage limit exceeded"
+            return None
+        qty = out1
+        impact = abs(fnum(q1.get("priceImpactPct"), 0)) * 100
+        new_ata = not any(x["mint"] == mint for x in self.state["positions"])
+        rent_usd = ATA_RENT_SOL * self.sol_price if new_ata else 0.0
+        mid_cost = qty * cand["price"] if cand.get("price") else usd
+        return {"qty": qty, "price": usd / qty, "spend": usd + fee_usd, "fee": phantom_usd + fee_usd,
+                "phantom_fee": phantom_usd, "network_fee": fee_usd, "fee_note": fee_note, "rent_usd": rent_usd,
+                "impact_pct": round(impact, 3), "delay_s": round(delay, 1), "quote_move_pct": round(move * 100, 2),
+                "slip_cost": max(0.0, (usd - phantom_usd) - mid_cost), "route": self._route(q1),
+                "method": f"Phantom swap via {self._route(q1)}: live Jupiter quote after {delay:.1f}s delay"}
+
+    def quote_sell(self, mint, qty, pool=None):
+        """What selling qty now would return after Phantom + network fees (valuation, no delay)."""
+        dec = self._decimals(mint)
+        if not (self.sol_price and dec is not None and qty > 0):
+            return None
+        q = self.mk.jup_quote(mint, SOL_MINT, qty * (10 ** dec), slippage_bps=int(SLIP_SELL * 1e4))
+        if not q:
+            return None
+        gross = int(q["outAmount"]) / 1e9 * self.sol_price
+        fee_sol = (self.prio_cache.get(pool) or (0, PRIORITY_FALLBACK_SOL))[1] if pool else PRIORITY_FALLBACK_SOL
+        net = gross * (1 - PHANTOM_FEE) - (BASE_FEE_LAMPORTS / 1e9 + max(PRIORITY_FLOOR_SOL, fee_sol)) * self.sol_price
+        return {"usd": max(net, 0.0), "gross": gross, "impact_pct": round(abs(fnum(q.get("priceImpactPct"), 0)) * 100, 3), "q": q}
+
+    def sim_sell(self, pos, qty, urgent):
+        """Simulate a Phantom swap token -> SOL. Returns fill dict or None (position stays open, retried next check)."""
+        mint, dec = pos["mint"], self._decimals(pos["mint"])
+        if not (self.sol_price and dec is not None and qty > 0):
+            return None
+        tol = SLIP_STOP if urgent else SLIP_SELL
+        fee_sol, fee_note = self.network_fee(pos.get("pair"))
+        fee_usd = fee_sol * self.sol_price
+        q0 = self.mk.jup_quote(mint, SOL_MINT, qty * (10 ** dec), slippage_bps=int(tol * 1e4))
+        if not q0:
+            return None
+        delay, dropped = self._land("SELL")
+        if dropped:
+            self._failed_tx("SELL", pos["symbol"], f"transaction dropped after {delay:.1f}s (not landed, no fee); will retry", 0.0)
+            return None
+        q1 = self.mk.jup_quote(mint, SOL_MINT, qty * (10 ** dec), slippage_bps=int(tol * 1e4)) or q0
+        o0, o1 = int(q0["outAmount"]), int(q1["outAmount"])
+        move = o1 / o0 - 1 if o0 else 0
+        if o1 < o0 * (1 - tol):
+            self._failed_tx("SELL", pos["symbol"], f"price fell {(-move)*100:.1f}% in {delay:.1f}s, past the {tol*100:.0f}% slippage limit; will retry", fee_usd)
+            return None
+        gross = o1 / 1e9 * self.sol_price
+        phantom_usd = gross * PHANTOM_FEE
+        usd = gross - phantom_usd - fee_usd
+        return {"usd": max(usd, 0.0), "gross": gross, "price": max(usd, 0) / qty, "fee": phantom_usd + fee_usd,
+                "phantom_fee": phantom_usd, "network_fee": fee_usd, "fee_note": fee_note,
+                "impact_pct": round(abs(fnum(q1.get("priceImpactPct"), 0)) * 100, 3), "delay_s": round(delay, 1),
+                "quote_move_pct": round(move * 100, 2), "route": self._route(q1),
+                "method": f"Phantom swap via {self._route(q1)}: live Jupiter quote after {delay:.1f}s delay"}
 
     def record_trade(self, **kw):
         self.state["seq"] += 1
@@ -496,106 +720,131 @@ class Engine:
         kw["id"] = self.state["seq"]
         kw["simulated"] = True
         self.state["trades"].insert(0, kw)
+        del self.state["trades"][4000:]
         self.state["health"]["last_trade"] = kw["time"]
         return kw
 
-    def open_position(self, cand, strat, score, size_usd, reason):
+    def open_position(self, cand, strat, score, size_usd, reason, version, rules, kind):
         p = self.state["portfolio"]
-        fill = self.sim_buy(cand["mint"], size_usd, cand["price"], cand["liq"])
+        # honeypot-ish check before committing: what would selling right after buying return?
+        est_qty = None
+        if cand.get("price"):
+            est_qty = size_usd * (1 - PHANTOM_FEE) / cand["price"]
+        back0 = self.quote_sell(cand["mint"], est_qty, cand.get("pair")) if est_qty else None
+        floor = 0.90 if kind == "micro" else 0.80
+        if back0 is None or back0["usd"] < size_usd * floor:
+            self.reject(cand, [f"Round-trip check failed: an instant buy-then-sell would return {('$%.2f' % back0['usd']) if back0 else 'nothing'} of ${size_usd:.2f}"])
+            return False
+        max_imp = 2.0 if kind == "micro" else 3.0
+        if back0["impact_pct"] > max_imp:
+            self.reject(cand, [f"Price impact {back0['impact_pct']:.2f}% too high for ${size_usd:.0f}"])
+            return False
+        fill = self.sim_buy(cand, size_usd)
         if not fill:
-            self.reject(cand, ["Could not price a simulated buy (no quote and no price)"])
-            return
-        # honeypot-ish check: can we get a sell quote back for what we'd hold?
-        back = self.quote_sell(cand["mint"], fill["qty"], cand["price"], cand["liq"])
-        if back is None or back["usd"] < size_usd * 0.80:
-            self.reject(cand, [f"Round-trip check failed: selling right after buying would return {('$%.2f' % back['usd']) if back else 'nothing'} of ${size_usd:.2f}"])
-            return
-        if fill["impact_pct"] > 3.0:
-            self.reject(cand, [f"Price impact {fill['impact_pct']:.2f}% too high for ${size_usd:.0f}"])
-            return
+            return False
         self.state["seq"] += 1
         pid = f"P{self.state['seq']}"
-        ex = EXITS.get(strat, EXITS["default"])
         pos = {
-            "id": pid, "mint": cand["mint"], "symbol": cand["symbol"], "name": cand["name"], "url": cand["url"],
-            "strategy": strat, "score": score, "entry_time": iso(self.clock()), "entry_ts": self.clock(),
+            "id": pid, "mint": cand["mint"], "symbol": cand["symbol"], "name": cand["name"], "url": cand["url"], "pair": cand.get("pair"),
+            "strategy": strat, "version": version, "kind": kind, "score": score, "entry_time": iso(self.clock()), "entry_ts": self.clock(),
             "entry_price": fill["price"], "ref_price_at_entry": cand["price"], "qty": fill["qty"], "remaining_qty": fill["qty"],
-            "cost_usd": fill["spend"], "remaining_cost": fill["spend"], "realized_usd": 0.0,
-            "peak_price": cand["price"], "stop_price": cand["price"] * (1 - ex["stop"]), "tp1_done": False, "tp2_done": False,
+            "cost_usd": fill["spend"], "remaining_cost": fill["spend"], "realized_usd": 0.0, "rent_usd": fill["rent_usd"],
+            "fees_usd": fill["fee"], "peak_price": cand["price"], "stop_price": cand["price"] * (1 - rules["stop"]), "tp1_done": False, "tp2_done": False,
             "last_price": cand["price"], "entry_liq": cand["liq"], "last_liq": cand["liq"], "reason": reason,
-            "exit_value": back["usd"], "exec": fill["method"], "entry_impact_pct": fill["impact_pct"], "miss": 0,
-            "rules": ex,
+            "exit_value": None, "exec": fill["method"], "entry_impact_pct": fill["impact_pct"], "entry_delay_s": fill["delay_s"], "miss": 0,
+            "rules": rules,
         }
-        p["cash"] -= fill["spend"]
+        p["cash"] -= fill["spend"] + fill["rent_usd"]
+        p["rent_locked_usd"] = p.get("rent_locked_usd", 0) + fill["rent_usd"]
         p["fees_usd"] += fill["fee"]
+        p["phantom_fees_usd"] = p.get("phantom_fees_usd", 0) + fill["phantom_fee"]
+        p["network_fees_usd"] = p.get("network_fees_usd", 0) + fill["network_fee"]
         p["slippage_usd"] += fill["slip_cost"]
         self.state["positions"].append(pos)
-        self.record_trade(side="BUY", position_id=pid, mint=cand["mint"], symbol=cand["symbol"], strategy=strat,
-                          qty=round(fill["qty"], 6), price_usd=fill["price"], usd=round(fill["spend"], 4), fee_usd=fill["fee"],
-                          impact_pct=fill["impact_pct"], method=fill["method"], reason=reason, url=cand["url"])
-        self.alert("buy", f"Simulated BUY {cand['symbol']} ${fill['spend']:.2f} via {strat} (score {score}). {reason}", "trade", cand["url"])
+        self.record_trade(side="BUY", position_id=pid, mint=cand["mint"], symbol=cand["symbol"], strategy=strat, version=version, kind=kind,
+                          qty=round(fill["qty"], 6), price_usd=fill["price"], usd=round(fill["spend"], 4), fee_usd=round(fill["fee"], 4),
+                          phantom_fee_usd=round(fill["phantom_fee"], 4), network_fee_usd=round(fill["network_fee"], 5),
+                          impact_pct=fill["impact_pct"], delay_s=fill["delay_s"], quote_move_pct=fill["quote_move_pct"],
+                          route=fill["route"], method=fill["method"], reason=reason, url=cand["url"])
+        self.alert("buy", f"Simulated BUY {cand['symbol']} ${fill['spend']:.2f} via {version} (score {score}). {reason}", "trade", cand["url"])
         cand["status"] = "held"
+        return True
 
     def sell(self, pos, frac, reason, kind):
         qty = pos["remaining_qty"] * frac if frac < 1 else pos["remaining_qty"]
-        q = self.quote_sell(pos["mint"], qty, pos.get("last_price"), pos.get("last_liq"))
-        if q is None:
-            self.error(f"Could not price simulated sell of {pos['symbol']}; will retry")
+        urgent = kind in ("stop_loss", "trailing_stop", "risk_exit")
+        f = self.sim_sell(pos, qty, urgent)
+        if f is None:
             pos["sell_fail"] = pos.get("sell_fail", 0) + 1
             if pos["sell_fail"] == 3:
-                self.alert("risk", f"{pos['symbol']}: no sell quote 3 times in a row. Possible liquidity pull or honeypot.", "warn", pos["url"])
+                self.alert("risk", f"{pos['symbol']}: sell failed 3 times in a row (no route, dropped or slippage). Possible liquidity pull.", "warn", pos["url"])
             return False
+        pos["sell_fail"] = 0
         cost_part = pos["remaining_cost"] * (qty / pos["remaining_qty"])
-        pnl = q["usd"] - cost_part
+        pnl = f["usd"] - cost_part
         p = self.state["portfolio"]
-        p["cash"] += q["usd"]
+        p["cash"] += f["usd"]
         p["realized_pnl"] += pnl
-        p["fees_usd"] += q["fee"]
+        p["fees_usd"] += f["fee"]
+        p["phantom_fees_usd"] = p.get("phantom_fees_usd", 0) + f["phantom_fee"]
+        p["network_fees_usd"] = p.get("network_fees_usd", 0) + f["network_fee"]
         mid = pos.get("last_price") or 0
-        p["slippage_usd"] += max(0.0, qty * mid - (q["usd"] + q["fee"])) if mid else 0
+        p["slippage_usd"] += max(0.0, qty * mid - f["gross"]) if mid else 0
         pos["remaining_qty"] -= qty
         pos["remaining_cost"] -= cost_part
-        pos["realized_usd"] += q["usd"]
+        pos["realized_usd"] += f["usd"]
+        pos["fees_usd"] = pos.get("fees_usd", 0) + f["fee"]
         self.record_trade(side="SELL", position_id=pos["id"], mint=pos["mint"], symbol=pos["symbol"], strategy=pos["strategy"],
-                          qty=round(qty, 6), price_usd=q["price"], usd=round(q["usd"], 4), fee_usd=q["fee"], impact_pct=q["impact_pct"],
-                          method=q["method"], reason=reason, pnl_usd=round(pnl, 4), exit_kind=kind, url=pos["url"])
-        level = "trade"
+                          version=pos.get("version"), kind=pos.get("kind"), qty=round(qty, 6), price_usd=f["price"], usd=round(f["usd"], 4),
+                          fee_usd=round(f["fee"], 4), phantom_fee_usd=round(f["phantom_fee"], 4), network_fee_usd=round(f["network_fee"], 5),
+                          impact_pct=f["impact_pct"], delay_s=f["delay_s"], quote_move_pct=f["quote_move_pct"], route=f["route"],
+                          method=f["method"], reason=reason, pnl_usd=round(pnl, 4), exit_kind=kind, url=pos["url"])
         self.alert(kind if kind in ("stop_loss", "take_profit") else "sell",
-                   f"Simulated SELL {pos['symbol']} {int(frac*100) if frac < 1 else 100}% for ${q['usd']:.2f} (P&L ${pnl:+.2f}). {reason}", level, pos["url"])
+                   f"Simulated SELL {pos['symbol']} {int(frac*100) if frac < 1 else 100}% for ${f['usd']:.2f} (P&L ${pnl:+.2f}). {reason}", "trade", pos["url"])
         if pos["remaining_qty"] <= 1e-12 or frac >= 1:
             self.close_position(pos, reason, kind)
         return True
 
     def close_position(self, pos, reason, kind):
         self.state["positions"] = [x for x in self.state["positions"] if x["id"] != pos["id"]]
+        p = self.state["portfolio"]
+        if pos.get("rent_usd") and not any(x["mint"] == pos["mint"] for x in self.state["positions"]):
+            p["cash"] += pos["rent_usd"]  # token account closed, rent returned
+            p["rent_locked_usd"] = max(0.0, p.get("rent_locked_usd", 0) - pos["rent_usd"])
         total_pnl = pos["realized_usd"] - pos["cost_usd"]
         hold_min = (self.clock() - pos["entry_ts"]) / 60
-        rec = {k: pos[k] for k in ("id", "mint", "symbol", "name", "url", "strategy", "score", "entry_time", "entry_price", "qty", "cost_usd", "reason", "exec")}
+        rec = {k: pos.get(k) for k in ("id", "mint", "symbol", "name", "url", "strategy", "version", "kind", "score", "entry_time", "entry_price", "qty", "cost_usd", "reason", "exec", "fees_usd")}
         rec.update({"exit_time": iso(self.clock()), "exit_reason": reason, "exit_kind": kind, "proceeds_usd": round(pos["realized_usd"], 4),
                     "pnl_usd": round(total_pnl, 4), "pnl_pct": round(total_pnl / pos["cost_usd"] * 100, 2) if pos["cost_usd"] else 0,
                     "hold_min": round(hold_min, 1), "peak_price": pos["peak_price"]})
         self.state["closed"].insert(0, rec)
-        self.state["cooldown"][pos["mint"]] = self.clock() + RISK["cooldown_minutes"] * 60
-        port = self.state["portfolio"]
+        del self.state["closed"][3000:]
+        cd_min = MICRO_COOLDOWN_MIN if pos.get("kind") == "micro" else RISK["cooldown_minutes"]
+        self.state["cooldown"][pos["mint"]] = self.clock() + cd_min * 60
         if total_pnl < 0:
-            port["loss_streak"] = port.get("loss_streak", 0) + 1
-            if port["loss_streak"] >= RISK["loss_streak_pause"]:
-                port["pause_until"] = self.clock() + RISK["pause_minutes"] * 60
-                self.adjust(f"{port['loss_streak']} losing trades in a row: pausing new entries for {RISK['pause_minutes']} min.")
-                port["loss_streak"] = 0
+            p["loss_streak"] = p.get("loss_streak", 0) + 1
+            if p["loss_streak"] >= RISK["loss_streak_pause"]:
+                p["pause_until"] = self.clock() + RISK["pause_minutes"] * 60
+                p["pause_reason"] = f"{p['loss_streak']} losses in a row"
+                self.adjust(f"{p['loss_streak']} losing trades in a row: pausing new entries for {RISK['pause_minutes']} min.")
+                p["loss_streak"] = 0
         else:
-            port["loss_streak"] = 0
-        self.review_strategies()
+            p["loss_streak"] = 0
+        self.record_version_trade(rec)
 
     # ---------------- position management ----------------
-    def manage_positions(self):
-        if not self.state["positions"]:
+    def manage_positions(self, kind="swing", pairs=None):
+        mine = [p for p in self.state["positions"] if p.get("kind", "swing") == kind]
+        if not mine:
             return
-        mints = [p["mint"] for p in self.state["positions"]]
-        pairs = self.mk.ds_pairs_for(mints)
-        jp = self.mk.jup_prices(mints)
+        mints = [p["mint"] for p in mine]
+        if pairs is None:
+            pairs = self.mk.ds_pairs_for(mints)
+        jp = self.mk.jup_prices(mints) if kind == "swing" else {}
         now = self.clock()
-        for pos in list(self.state["positions"]):
+        for pos in mine:
+            if pos not in self.state["positions"]:
+                continue
             pair = pairs.get(pos["mint"])
             price = fnum((pair or {}).get("priceUsd"))
             jprice = fnum((jp.get(pos["mint"]) or {}).get("usdPrice"))
@@ -619,8 +868,11 @@ class Engine:
             if abs(price - prev) / prev > 0.10:
                 self.alert("move", f"{pos['symbol']} moved {(price/prev-1)*100:+.1f}% since last check.", "info", pos["url"])
             pos["peak_price"] = max(pos["peak_price"], price)
-            q = self.quote_sell(pos["mint"], pos["remaining_qty"], price, pos.get("last_liq"))
-            pos["exit_value"] = q["usd"] if q else None
+            if kind == "swing":
+                q = self.quote_sell(pos["mint"], pos["remaining_qty"], pos.get("pair"))
+                pos["exit_value"] = q["usd"] if q else None
+            else:
+                pos["exit_value"] = None  # valued at market minus modeled costs between quotes
             ex = pos["rules"]
             ref = pos["ref_price_at_entry"]
             gain = price / ref - 1
@@ -634,7 +886,8 @@ class Engine:
                 self.sell(pos, 1, f"Stop hit at {price:.8g} (stop {pos['stop_price']:.8g}, {gain*100:+.1f}% from entry)", kind)
                 continue
             if not pos["tp1_done"] and gain >= ex["tp1"]:
-                if self.sell(pos, ex["tp1_frac"], f"Take-profit 1 at {gain*100:+.1f}%: selling {int(ex['tp1_frac']*100)}%", "take_profit"):
+                label = f"Take-profit at {gain*100:+.1f}%" if ex["tp1_frac"] >= 1 else f"Take-profit 1 at {gain*100:+.1f}%: selling {int(ex['tp1_frac']*100)}%"
+                if self.sell(pos, ex["tp1_frac"], label, "take_profit"):
                     pos["tp1_done"] = True
                     pos["stop_price"] = max(pos["stop_price"], ref * 1.02)
                 continue
@@ -645,7 +898,8 @@ class Engine:
             if gain >= ex["trail_arm"] or pos["tp1_done"]:
                 pos["stop_price"] = max(pos["stop_price"], pos["peak_price"] * (1 - ex["trail"]))
             if held_h >= ex["time_h"] and gain < ex["time_min_gain"] and not pos["tp1_done"]:
-                self.sell(pos, 1, f"Time stop: {held_h:.1f}h held with only {gain*100:+.1f}%", "time_exit")
+                held_txt = f"{held_h*60:.0f} min" if held_h < 1 else f"{held_h:.1f}h"
+                self.sell(pos, 1, f"Time stop: {held_txt} held, {gain*100:+.1f}%", "time_exit")
                 continue
             if held_h >= ex["max_h"]:
                 self.sell(pos, 1, f"Max holding time {ex['max_h']}h reached", "time_exit")
@@ -722,6 +976,15 @@ class Engine:
             att_out.append(a)
         self.state["attention"] = att_out[:60]
 
+        # hot list for micro trades: liquid, active coins that pass the micro filters
+        hot = [c for c in cands if not self.micro_filters(c)]
+        hot.sort(key=lambda c: c["vol_h1"] or 0, reverse=True)
+        self.hot = {c["mint"]: c for c in hot[:40]}
+        for c in hot[:40]:
+            if c["price"]:
+                self.ticks.setdefault(c["mint"], []).append((now, c["price"]))
+        self.state["market"]["micro_hot"] = len(self.hot)
+
         cands.sort(key=lambda c: (c["status"] in ("held", "signal"), c.get("score") or 0, c["vol_h1"] or 0), reverse=True)
         self.state["watchlist"] = cands[:150]
         self.state["market"]["monitored"] = len(cands)
@@ -744,7 +1007,7 @@ class Engine:
             "mint": mint, "symbol": (p.get("baseToken") or {}).get("symbol") or "?", "name": (p.get("baseToken") or {}).get("name") or "",
             "url": p.get("url") or f"https://dexscreener.com/solana/{mint}", "dex": p.get("dexId"), "pair": p.get("pairAddress"),
             "price": fnum(p.get("priceUsd")), "liq": fnum((p.get("liquidity") or {}).get("usd"), 0),
-            "mcap": fnum(p.get("marketCap")) or fnum(p.get("fdv")), "vol_h1": fnum(vol.get("h1"), 0), "vol_h6": fnum(vol.get("h6"), 0),
+            "mcap": fnum(p.get("marketCap")) or fnum(p.get("fdv")), "vol_m5": fnum(vol.get("m5"), 0), "vol_h1": fnum(vol.get("h1"), 0), "vol_h6": fnum(vol.get("h6"), 0),
             "vol_h24": fnum(vol.get("h24"), 0), "chg_m5": fnum(pc.get("m5"), 0), "chg_h1": fnum(pc.get("h1"), 0),
             "chg_h6": fnum(pc.get("h6"), 0), "chg_h24": fnum(pc.get("h24"), 0),
             "buys_h1": fnum(h1.get("buys"), 0), "sells_h1": fnum(h1.get("sells"), 0),
@@ -884,7 +1147,7 @@ class Engine:
         if hard:
             self.reject(c, hard)
             return
-        sigs = [s for s in self.strategy_signals(c) if self.state["strategies"].get(s[0], {}).get("enabled", True)]
+        sigs = [s for s in self.strategy_signals(c) if self.active_version(s[0])]
         if not sigs:
             c["status"] = "watching"
             c["reasons"] = ["Passes filters; no strategy setup yet"]
@@ -925,27 +1188,322 @@ class Engine:
             c["reasons"] = ["Entries halted: " + str(p.get("halt_reason"))]
             return "skipped: entries halted"
         if p.get("pause_until") and now < p["pause_until"]:
-            return "skipped: paused after losing streak"
+            return "skipped: entries paused (" + str(p.get("pause_reason") or "losing streak") + ")"
         if self.state["market"].get("regime") == "risk-off":
             c["reasons"] = ["Market regime risk-off: no new entries"]
             return "skipped: market risk-off"
-        if len(self.state["positions"]) >= RISK["max_open"]:
+        if sum(1 for x in self.state["positions"] if x.get("kind", "swing") == "swing") >= RISK["max_open"]:
             return "skipped: max open positions"
         if any(x["mint"] == c["mint"] for x in self.state["positions"]):
             return "skipped: already held"
-        smult = self.state["strategies"][strat]["size_mult"]
+        ver = self.active_version(strat)
+        if not ver:
+            return "skipped: strategy retired"
+        smult = 1.0
         regime_mult = 0.6 if self.state["market"].get("regime") == "cautious" else 1.0
         frac = RISK["base_frac"] * (score / 70) * smult * regime_mult
         frac = max(RISK["min_frac"] * smult * regime_mult, min(RISK["max_frac"], frac))
         size = eq * frac
         size = min(size, c["liq"] * RISK["max_liq_frac"])
         room = eq * RISK["max_invested_frac"] - p["invested"]
-        size = min(size, room, p["cash"] - NETWORK_FEE_USD)
+        size = min(size, room, p["cash"] - 1.0)
         if size < RISK["min_trade_usd"]:
             return "skipped: no room under exposure limits"
-        n_before = len(self.state["positions"])
-        self.open_position(c, strat, score, round(size, 2), why)
-        return "entered" if len(self.state["positions"]) > n_before else "rejected at execution check"
+        ok = self.open_position(c, strat, score, round(size, 2), why, ver["id"], ver["exits"], "swing")
+        if ok:
+            return "entered"
+        return "not filled: " + (self.last_fail or "rejected at execution check")
+
+    # ---------------- phase 2: open-ended run, versions ----------------
+    def migrate(self):
+        s = self.state
+        exp = s["experiment"]
+        if exp.get("phase", 1) >= 2:
+            self.ensure_versions()
+            return
+        if exp.get("status") != "finished" and s.get("trades"):
+            return  # a phase-1 run still in progress: leave it alone
+        t = self.clock()
+        p = s["portfolio"]
+        closed = s.get("closed", [])
+        s["phase1"] = {"start": exp.get("start"), "end": exp.get("finished_at") or exp.get("end"),
+                       "final_equity": p.get("equity"), "trades": len(closed),
+                       "wins": sum(1 for c in closed if c["pnl_usd"] > 0), "pnl_usd": round(p.get("realized_pnl", 0), 4),
+                       "cost_model": "flat: 1% latency haircut each side + $0.03 network fee, live Jupiter quote"}
+        for c in closed:
+            c.setdefault("version", f"{c['strategy']} v1")
+            c.setdefault("kind", "swing")
+        for tr in s.get("trades", []):
+            tr.setdefault("version", f"{tr.get('strategy')} v1")
+        exp.update({"phase": 2, "mode": "open-ended", "status": "running", "end_ts": None, "end": None,
+                    "phase2_start": iso(t), "phase2_start_ts": t, "phase2_start_equity": p.get("equity")})
+        p["loss_streak"] = 0
+        p["pause_until"] = None
+        s["health"]["status"] = "running"
+        # phase-1 versions, closed
+        for fam in ("MOMO", "EARLY", "DIP", "ATTN"):
+            rets = [c["pnl_pct"] for c in reversed(closed) if c["strategy"] == fam]
+            vid = f"{fam} v1"
+            s["versions"][vid] = {"id": vid, "family": fam, "v": 1, "kind": "swing", "status": "retired",
+                                  "started": exp.get("start"), "ended": iso(t), "note": "First 24 h, old flat cost model.",
+                                  "verdict": "Closed when the cost model changed; too few trades to judge.",
+                                  "rets": rets, "pnls": [c["pnl_usd"] for c in reversed(closed) if c["strategy"] == fam], "exits": None, "entry": None}
+            self.version_stats(s["versions"][vid])
+        self.ensure_versions()
+        self.alert("system", "Phase 2 started: open-ended run with micro trades and realistic Phantom fills. Balance carried over from the first 24 h.", "warn")
+
+    def ensure_versions(self):
+        s = self.state
+        for fam, vers in VERSIONS.items():
+            st = s["strategies"].setdefault(fam, {"enabled": True, "size_mult": 1.0})
+            st["desc"] = STRATEGIES.get(fam) or MICRO_DESC.get(fam)
+            st["kind"] = vers[0]["kind"]
+            st["size_mult"] = 1.0
+            fam_versions = [v for v in s["versions"].values() if v["family"] == fam and v["v"] >= vers[0]["v"]]
+            if not fam_versions:
+                self.start_version(fam, vers[0])
+            cur = [v for v in s["versions"].values() if v["family"] == fam and v["status"] in ("active", "edge candidate", "confirmed")]
+            st["current"] = cur[0]["id"] if cur else None
+            st["enabled"] = bool(cur)
+
+    def start_version(self, fam, spec):
+        vid = f"{fam} v{spec['v']}"
+        self.state["versions"][vid] = {"id": vid, "family": fam, "v": spec["v"], "kind": spec["kind"], "status": "active",
+                                       "started": iso(self.clock()), "ended": None, "note": spec["note"], "verdict": "Collecting trades",
+                                       "rets": [], "pnls": [], "exits": spec["exits"], "entry": spec["entry"]}
+        self.version_stats(self.state["versions"][vid])
+        self.state["strategies"].setdefault(fam, {})["current"] = vid
+        return self.state["versions"][vid]
+
+    def active_version(self, fam):
+        st = self.state["strategies"].get(fam) or {}
+        v = self.state["versions"].get(st.get("current") or "")
+        return v if v and v["status"] in ("active", "edge candidate", "confirmed") else None
+
+    @staticmethod
+    def version_stats(v):
+        r = v.get("rets") or []
+        n = len(r)
+        st = {"n": n, "wins": sum(1 for x in r if x > 0), "pnl_usd": round(sum(v.get("pnls") or []), 4)}
+        if n:
+            m = sum(r) / n
+            st["mean_pct"] = round(m, 3)
+            st["median_pct"] = round(statistics.median(r), 3)
+            st["win_rate"] = round(st["wins"] / n * 100, 1)
+            gw = sum(x for x in r if x > 0)
+            gl = -sum(x for x in r if x < 0)
+            st["profit_factor"] = round(gw / gl, 2) if gl > 0 else None
+            if n >= 2:
+                sd = statistics.stdev(r)
+                half = 1.96 * sd / math.sqrt(n)
+                st["ci_low"], st["ci_high"] = round(m - half, 3), round(m + half, 3)
+        v["stats"] = st
+        return st
+
+    def record_version_trade(self, rec):
+        v = self.state["versions"].get(rec.get("version") or "")
+        if not v:
+            return
+        v["rets"].append(rec["pnl_pct"])
+        v["pnls"].append(rec["pnl_usd"])
+        st = self.version_stats(v)
+        fam = self.state["strategies"].get(v["family"])
+        if fam is not None:
+            fam.update({"trades": st["n"], "wins": st["wins"], "pnl_usd": st["pnl_usd"]})
+        if v["status"] in ("retired",):
+            return
+        n = st["n"]
+        lo, hi, m = st.get("ci_low"), st.get("ci_high"), st.get("mean_pct", 0)
+        if v["status"] == "edge candidate":
+            fresh = v["rets"][v["confirm_from"]:]
+            if len(fresh) >= JUDGE["confirm_trades"]:
+                fm = sum(fresh) / len(fresh)
+                if fm > 0:
+                    v["status"] = "confirmed"
+                    v["verdict"] = f"Confirmed on paper: profitable again over {len(fresh)} fresh trades ({fm:+.2f}% per trade after costs)."
+                    self.adjust(f"{v['id']} confirmed an edge on paper over {n} trades. This is still paper trading; it is not proof it will work with real money.")
+                    self.state["attention_needed"] = {"time": iso(self.clock()), "why": f"{v['id']} confirmed an edge on paper"}
+                else:
+                    self.retire(v, f"Failed confirmation: {fm:+.2f}% per trade over {len(fresh)} fresh trades.")
+            return
+        if n >= JUDGE["early_trades"] and hi is not None and hi < 0:
+            self.retire(v, f"Losing clearly after {n} trades: {m:+.2f}% per trade, 95% range {lo:+.2f}% to {hi:+.2f}%.")
+        elif n >= JUDGE["min_trades"] and m <= 0:
+            self.retire(v, f"Losing after {n} trades: {m:+.2f}% per trade after costs.")
+        elif n >= JUDGE["min_trades"] and lo is not None and lo > 0:
+            v["status"] = "edge candidate"
+            v["confirm_from"] = n
+            v["verdict"] = f"Edge candidate after {n} trades ({m:+.2f}% per trade, 95% range {lo:+.2f}% to {hi:+.2f}%). Must stay profitable over 50 fresh trades."
+            self.adjust(f"{v['id']} looks profitable after {n} trades. Checking it over 50 fresh trades before calling it an edge.")
+            self.state["attention_needed"] = {"time": iso(self.clock()), "why": f"{v['id']} is an edge candidate"}
+        elif n >= JUDGE["max_trades"]:
+            self.retire(v, f"No edge shown after {n} trades: {m:+.2f}% per trade, 95% range {lo:+.2f}% to {hi:+.2f}%.")
+        elif n >= JUDGE["min_trades"]:
+            v["verdict"] = f"Inconclusive at {n} trades ({m:+.2f}% per trade, range {lo:+.2f}% to {hi:+.2f}%): running to {JUDGE['max_trades']}."
+        else:
+            v["verdict"] = f"Collecting trades: {n} of {JUDGE['min_trades']} needed for a verdict."
+
+    def retire(self, v, why):
+        v["status"] = "retired"
+        v["ended"] = iso(self.clock())
+        v["verdict"] = why
+        fam = v["family"]
+        nxt = [x for x in VERSIONS.get(fam, []) if x["v"] > v["v"]]
+        if nxt:
+            nv = self.start_version(fam, nxt[0])
+            self.adjust(f"Retired {v['id']}: {why} Starting {nv['id']}: {nxt[0]['note']}")
+        else:
+            st = self.state["strategies"].get(fam, {})
+            st["current"] = None
+            st["enabled"] = False
+            self.adjust(f"Retired {v['id']}: {why} No more pre-written versions of {fam}; it stays off.")
+            left = [f for f in VERSIONS if self.active_version(f)]
+            if not left:
+                self.state["attention_needed"] = {"time": iso(self.clock()), "why": "Every pre-written strategy version has been retired"}
+
+    def cost_model(self):
+        sp = self.sol_price or 0
+        last = (self.state.get("cost_live") or {}).get("last_priority") or {}
+        items = [
+            {"item": "Phantom swap fee", "value": f"{PHANTOM_FEE*100:.2f}% of every buy and sell", "source": "Phantom help centre (aggregator fee)"},
+            {"item": "Pool / bonding-curve fee", "value": "Inside the live Jupiter quote for the actual route (PumpSwap 0.30-1.25%, Raydium/Meteora pool fees, pump.fun curve 1.25%)", "source": "Pump.fun fee schedule; Jupiter quote API"},
+            {"item": "Price impact", "value": "From the live Jupiter quote for the exact position size", "source": "Jupiter quote API"},
+            {"item": "Solana base fee", "value": f"{BASE_FEE_LAMPORTS:,} lamports per swap (${BASE_FEE_LAMPORTS/1e9*sp:.4f})", "source": "Solana docs"},
+            {"item": "Priority fee", "value": f"75th percentile of what others recently paid on that pool x {SWAP_CU_LIMIT:,} compute units, kept between {PRIORITY_FLOOR_SOL} and {PRIORITY_CAP_SOL} SOL (fallback {PRIORITY_FALLBACK_SOL} SOL)" + (f". Last: {last.get('sol')} SOL" if last else ""), "source": "Solana RPC getRecentPrioritizationFees"},
+            {"item": "Execution delay", "value": f"{DELAY_RANGE[0]:.0f}-{DELAY_RANGE[1]:.0f} s between decision and landing; the fill uses a fresh quote taken after the delay", "source": "Model"},
+            {"item": "Slippage limit", "value": f"Buy {SLIP_BUY*100:.0f}%, sell {SLIP_SELL*100:.0f}%, stop-loss {SLIP_STOP*100:.0f}%. If the price moves further during the delay, the transaction fails and the network fee is still paid", "source": "Model (typical wallet settings)"},
+            {"item": "Dropped transactions", "value": f"{DROP_RATE*100:.0f}% never land (no fee). Buys are skipped, sells retry on the next check", "source": "Model"},
+            {"item": "Token account rent", "value": f"{ATA_RENT_SOL} SOL locked on the first buy of a coin and returned when it is fully sold", "source": "Solana docs"},
+            {"item": "Not modelled", "value": "Sandwich/MEV attacks, wallet downtime, pump.fun app's 0.45% fee (Phantom route used instead)", "source": ""},
+        ]
+        self.state["judge_text"] = JUDGE_TEXT
+        self.state["cost_model"] = {"route": "Phantom in-app swap (Jupiter-routed). Pump.fun's app would charge 0.45% instead of 0.85% on pump.fun coins; the dearer Phantom route is used for every trade.",
+                                    "items": items, "checked": "2026-12-19"}
+
+    # ---------------- micro trades ----------------
+    def micro_filters(self, c):
+        r = []
+        if c["price"] is None:
+            r.append("No price")
+        if c["age_h"] is None or c["age_h"] < 1:
+            r.append("Pool younger than 1 h")
+        if c["liq"] < 40000:
+            r.append("Liquidity under $40k")
+        if c["mcap"] and (c["mcap"] < 150e3 or c["mcap"] > 75e6):
+            r.append("Market cap outside $150k-$75M")
+        if c["mcap"] and c["liq"] and c["liq"] / c["mcap"] < 0.03:
+            r.append("Thin liquidity vs market cap")
+        txh1 = c["buys_h1"] + c["sells_h1"]
+        if txh1 < 300:
+            r.append("Under 300 trades in 1h")
+        if c["buyers_h1"] and txh1 / max(c["buyers_h1"], 1) > 7:
+            r.append("Likely bot or wash trading")
+        if c["liq"] and c["vol_h1"] / c["liq"] > 12:
+            r.append("Volume far above liquidity (wash pattern)")
+        return r
+
+    def _ret(self, mint, secs):
+        tk = self.ticks.get(mint) or []
+        if len(tk) < 2:
+            return None
+        now_t, now_p = tk[-1]
+        old = [p for t, p in tk if now_t - t >= secs * 0.85]
+        if not old:
+            return None
+        return now_p / old[-1] - 1
+
+    def micro_signals(self, c):
+        out = []
+        mint = c["mint"]
+        r1, r3 = self._ret(mint, 60), self._ret(mint, 180)
+        tk = self.ticks.get(mint) or []
+        if r1 is None or r3 is None:
+            return out
+        hi10 = max(p for t, p in tk if tk[-1][0] - t <= 600)
+        dd = 1 - tk[-1][1] / hi10 if hi10 else 0
+        bs = c["buys_m5"] / max(c["sells_m5"], 1)
+        pace_h1 = c["vol_h1"] / 12 if c["vol_h1"] else 0
+        pace_h6 = c["vol_h6"] / 72 if c["vol_h6"] else 0
+        vm5 = c.get("vol_m5") or 0
+        for fam in ("BURST", "PULLBACK", "VOLSPIKE"):
+            v = self.active_version(fam)
+            if not v:
+                continue
+            e = v["entry"]
+            if fam == "BURST":
+                if e["r3"][0] <= r3 <= e["r3"][1] and r1 > e["r1"] and bs >= e["bs"] and pace_h1 and vm5 >= e["volx"] * pace_h1 and e["h1"][0] <= c["chg_h1"] <= e["h1"][1]:
+                    out.append((v, f"3-min push {r3*100:+.1f}% and still rising ({r1*100:+.1f}% in 1 min); {bs:.2f} buys per sell; 5-min volume {vm5/pace_h1:.1f}x the hour's pace."))
+            elif fam == "PULLBACK":
+                if e["h1"][0] <= c["chg_h1"] <= e["h1"][1] and e["dd"][0] <= dd <= e["dd"][1] and r1 > e["r1"] and bs >= e["bs"]:
+                    out.append((v, f"Up {c['chg_h1']:.0f}% this hour, pulled back {dd*100:.1f}% from its 10-min high and turning up ({r1*100:+.1f}% in 1 min); {bs:.2f} buys per sell."))
+            elif fam == "VOLSPIKE":
+                if pace_h6 and vm5 >= e["volx6"] * pace_h6 and abs(r3) < e["flat3"] and bs >= e["bs"]:
+                    out.append((v, f"5-min volume {vm5/pace_h6:.1f}x its 6-hour pace while price moved only {r3*100:+.1f}% in 3 min; {bs:.2f} buys per sell."))
+        return out
+
+    def micro_tick(self):
+        now = self.clock()
+        held = [p for p in self.state["positions"] if p.get("kind") == "micro"]
+        mints = list(dict.fromkeys(list(self.hot.keys()) + [p["mint"] for p in held]))
+        if not mints:
+            return
+        pairs = self.mk.ds_pairs_for(mints)
+        for mint, pair in pairs.items():
+            price = fnum(pair.get("priceUsd"))
+            if price:
+                tk = self.ticks.setdefault(mint, [])
+                tk.append((now, price))
+                while tk and now - tk[0][0] > 900:
+                    tk.pop(0)
+        self.manage_positions("micro", pairs)
+        p = self.state["portfolio"]
+        if p.get("halted") or (p.get("pause_until") and now < p["pause_until"]) or self.state["market"].get("regime") == "risk-off":
+            return
+        held_mints = {x["mint"] for x in self.state["positions"]}
+        n_micro = sum(1 for x in self.state["positions"] if x.get("kind") == "micro")
+        for mint, base in list(self.hot.items()):
+            pair = pairs.get(mint)
+            if not pair or mint in held_mints:
+                continue
+            cd = self.state["cooldown"].get(mint)
+            if cd and cd > now:
+                continue
+            c = self.features(mint, pair, set(base.get("sources") or []), base.get("attention"))
+            if self.micro_filters(c):
+                continue
+            for v, why in self.micro_signals(c):
+                key = (mint, v["id"])
+                first = self.micro_pending.get(key)
+                if not first or now - first > 3 * TICK_SEC:
+                    self.micro_pending[key] = now
+                    continue
+                self.micro_pending.pop(key, None)
+                if n_micro >= MICRO["max_open"]:
+                    break
+                ok, sreasons, info = self.safety(c)
+                sig = {"time": iso(now), "mint": mint, "symbol": c["symbol"], "url": c["url"], "strategy": v["family"], "version": v["id"],
+                       "score": None, "reason": why, "price": c["price"], "liq": c["liq"], "safety": info}
+                if not ok:
+                    sig["decision"] = "rejected: " + sreasons[0]
+                else:
+                    sig["decision"] = self.micro_enter(c, v, why)
+                    if sig["decision"] == "entered":
+                        n_micro += 1
+                        held_mints.add(mint)
+                self.state["signals"].insert(0, sig)
+                del self.state["signals"][300:]
+                break
+
+    def micro_enter(self, c, v, why):
+        p = self.state["portfolio"]
+        eq = self.equity()
+        size = min(MICRO["max_usd"], max(MICRO["min_usd"], eq * MICRO["frac"]), c["liq"] * MICRO["max_liq_frac"])
+        room = eq * RISK["max_invested_frac"] - p["invested"]
+        size = min(size, room, p["cash"] - 1.0)
+        if size < MICRO["min_usd"]:
+            return "skipped: no room under exposure limits"
+        ok = self.open_position(c, v["family"], None, round(size, 2), why, v["id"], v["exits"], "micro")
+        return "entered" if ok else "not filled: " + (self.last_fail or "rejected at execution check")
 
     # ---------------- social / narratives ----------------
     def social_scan(self, cands):
@@ -1043,35 +1601,23 @@ class Engine:
         if not self.state.get("narratives"):
             self.state["narratives"] = self.narratives_from_tokens(cands)
 
-    # ---------------- strategy review (adaptation) ----------------
-    def review_strategies(self):
-        for name, st in self.state["strategies"].items():
-            closed = [c for c in self.state["closed"] if c["strategy"] == name]
-            n = len(closed)
-            pnl = sum(c["pnl_usd"] for c in closed)
-            wins = sum(1 for c in closed if c["pnl_usd"] > 0)
-            st.update({"trades": n, "wins": wins, "pnl_usd": round(pnl, 4)})
-            if not st["enabled"]:
-                continue
-            if n >= 6 and pnl < 0 and wins / n < 0.35:
-                st["enabled"] = False
-                self.adjust(f"Disabled {name}: {n} trades, {wins} wins, ${pnl:+.2f}. Small sample, but losses are consistent.")
-            elif n >= 4 and pnl < 0 and wins / n < 0.30 and st["size_mult"] > 0.5:
-                st["size_mult"] = 0.5
-                self.adjust(f"Halved size for {name}: {n} trades, {wins} wins, ${pnl:+.2f}.")
-            elif n >= 4 and pnl > 0 and wins / n >= 0.5 and st["size_mult"] < 1.25:
-                st["size_mult"] = 1.25
-                self.adjust(f"Raised size 25% for {name}: {n} trades, {wins} wins, ${pnl:+.2f}.")
-
     def risk_checks(self):
         p = self.state["portfolio"]
         eq = self.equity()
+        # daily loss brake: down 8% from the highest equity of the last 24 h
+        cutoff = self.clock() - 86400
+        recent = [v for t, v in self.state["equity_curve"] if t >= cutoff]
+        hi = max(recent) if recent else eq
+        if hi and eq < hi * (1 - RISK["day_loss_frac"]) and not (p.get("pause_until") and self.clock() < p["pause_until"]):
+            p["pause_until"] = self.clock() + RISK["day_pause_minutes"] * 60
+            p["pause_reason"] = f"down {(1-eq/hi)*100:.1f}% from the 24h high"
+            self.adjust(f"Equity ${eq:.2f} is {(1-eq/hi)*100:.1f}% below its 24-hour high (${hi:.2f}): no new entries for {RISK['day_pause_minutes']//60} h.")
         if eq < INITIAL_CAPITAL * RISK["flatten_equity_frac"] and self.state["positions"]:
             self.adjust(f"Equity ${eq:.2f} fell below {RISK['flatten_equity_frac']*100:.0f}% of start: closing all positions and halting.")
             for pos in list(self.state["positions"]):
                 self.sell(pos, 1, "Portfolio kill switch", "risk_exit")
             p["halted"] = True
-            p["halt_reason"] = "Kill switch: equity below 75% of starting capital"
+            p["halt_reason"] = "Kill switch: equity below 65% of starting capital"
         elif eq < INITIAL_CAPITAL * RISK["halt_equity_frac"] and not p.get("halted"):
             p["halted"] = True
             p["halt_reason"] = f"Equity below {RISK['halt_equity_frac']*100:.0f}% of starting capital: no new entries, managing exits only"
@@ -1109,51 +1655,50 @@ class Engine:
         if last_loop and start - last_loop > 180 and self.state["experiment"]["status"] == "running":
             gap = {"from": iso(last_loop), "to": iso(start), "minutes": round((start - last_loop) / 60, 1)}
             h["interruptions"].insert(0, gap)
+            del h["interruptions"][100:]
             self.alert("system", f"Monitoring was down for {gap['minutes']} min ({gap['from']} to {gap['to']}). No trades or stops could run in that window.", "warn")
         h["runs"].insert(0, {"run_id": run_id, "started": iso(start)})
         del h["runs"][50:]
         h["status"] = "running"
         h["run_started"] = iso(start)
-        last_disc = 0
-        last_commit = 0
-        if self.state.get("backtest") is None:
-            try:
-                from backtest import run_backtest
-                self.state["backtest"] = run_backtest(self.mk, self.clock)
-                self.alert("system", "Backtest on recent 5-minute candles finished (see Strategy tab).")
-            except Exception as e:  # noqa
-                self.state["backtest"] = {"error": str(e)[:300]}
-                self.error(f"Backtest failed: {e}")
+        last_disc = last_commit = last_slow = 0
+        self.refresh_sol()
+        self.cost_model()
         while True:
             t = self.clock()
             if t - start > run_seconds:
                 break
-            if t >= self.state["experiment"]["end_ts"]:
+            end_ts = self.state["experiment"].get("end_ts")
+            if end_ts and t >= end_ts:
                 self.finish()
                 self.save()
                 self.commit("experiment finished")
                 return
             try:
-                self.refresh_sol()
-                self.manage_positions()
-                self.risk_checks()
+                if t - last_slow >= PRICE_LOOP_SEC:
+                    self.refresh_sol()
+                    self.manage_positions("swing")
+                    self.risk_checks()
+                    self.record_equity()
+                    last_slow = t
                 if t - last_disc >= DISCOVERY_EVERY_SEC:
                     self.discover()
+                    self.cost_model()
                     last_disc = t
-                self.record_equity()
+                self.micro_tick()
+                self.equity()
                 h["last_loop"] = iso(t)
                 h["last_loop_ts"] = t
                 h["status"] = "running"
-                h["last_refresh"] = iso(self.clock())
             except Exception as e:  # noqa
                 self.error(f"Loop error: {e} | {traceback.format_exc()[-300:]}")
-            self.save()
             if t - last_commit >= COMMIT_EVERY_SEC:
+                self.save()
                 self.commit(f"state {iso(t)}")
                 last_commit = t
-            sleep_for = PRICE_LOOP_SEC - (self.clock() - t)
+            sleep_for = TICK_SEC - (self.clock() - t)
             if sleep_for > 0:
-                time.sleep(sleep_for)
+                self.sleep(sleep_for)
         h["status"] = "handing off to next runner"
         self.save()
         self.commit(f"handoff {iso()}")
@@ -1167,6 +1712,7 @@ def main():
     args = ap.parse_args()
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     eng = Engine(args.data_dir, git=not args.no_git)
+    eng.save()
     if eng.state["experiment"]["status"] == "finished":
         print("Experiment already finished; nothing to do.")
         return

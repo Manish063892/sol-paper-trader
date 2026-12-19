@@ -20,3 +20,15 @@ they need paid keys or a signed-in account.
 2. Actions tab: enable workflows, open "paper-trader", press "Run workflow".
 3. Dashboard: `https://<user>.github.io/sol-paper-trader/`.
 4. After 24 hours the engine closes all simulated positions and stops trading. Disable the workflow in the Actions tab.
+
+
+## Phase 2 (from Dec 19, 2026): open-ended, micro trades, realistic fills
+
+- The run no longer stops after 24 hours. The balance carries over from the first 24 h.
+- Micro strategies (BURST, PULLBACK, VOLSPIKE) trade $10-15 at a time, up to 6 at once, holding 10-30 minutes.
+- Fills are simulated like a Phantom wallet swap: live Jupiter quote for the exact size, Phantom's 0.85% fee,
+  Solana base fee plus the priority fee others recently paid on that pool, a 2-6 s delay with a fresh quote,
+  slippage limits (failed transactions still pay the network fee) and 5% dropped transactions.
+- Every strategy change is a new version, judged only on its own trades (50+ before any verdict).
+  See `VERSIONS` and `JUDGE_TEXT` in engine/engine.py.
+- Still paper only: no wallet, no keys, nothing sent on-chain.
