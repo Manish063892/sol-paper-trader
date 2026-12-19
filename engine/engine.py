@@ -523,8 +523,34 @@ class Engine:
             return s
         return new_state()
 
+    def version_days(self):
+        """Per-version, per-day (UTC) results from closed trades, for daily checks."""
+        out = {}
+        for c in self.state.get("closed", []):
+            v = c.get("version")
+            d = (c.get("exit_time") or "")[:10]
+            if not v or not d:
+                continue
+            row = out.setdefault(v, {}).setdefault(d, {"trades": 0, "wins": 0, "pnl_usd": 0.0})
+            row["trades"] += 1
+            row["wins"] += 1 if c.get("pnl_usd", 0) > 0 else 0
+            row["pnl_usd"] = round(row["pnl_usd"] + c.get("pnl_usd", 0), 4)
+        self.state["version_days"] = out
+        # one flat summary table for readers of state.json
+        self.state["version_summary"] = [
+            {"version": v["id"], "status": v["status"], "kind": v.get("kind"), "trades": v["stats"].get("n", 0),
+             "win_rate_pct": v["stats"].get("win_rate"), "avg_win_usd": v["stats"].get("avg_win_usd"),
+             "avg_loss_usd": v["stats"].get("avg_loss_usd"), "avg_trade_pct": v["stats"].get("mean_pct"),
+             "net_pnl_usd": v["stats"].get("pnl_usd"), "ci95_pct": [v["stats"].get("ci_low"), v["stats"].get("ci_high")],
+             "verdict": v.get("verdict")}
+            for v in self.state.get("versions", {}).values()]
+
     def save(self):
         os.makedirs(self.data_dir, exist_ok=True)
+        try:
+            self.version_days()
+        except Exception as e:  # noqa
+            self.error(f"version summary failed: {e}")
         tmp = self.path + ".tmp"
         with open(tmp, "w") as f:
             json.dump(self.state, f, separators=(",", ":"))
