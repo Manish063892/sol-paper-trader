@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-20T19:37:00+00:00,BUY,TWO,7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump,TREND,6040.834633,0.0022298243235744715,13.4859,0.0765,0.048,pump.fun app swap via Pump.fun Amm: live quote after 2.8s delay,,Steady climber: +3% this hour; +7% over 6 h; +1.6% in 3 min; 1.83 buys per sell.
 2026-12-20T19:20:28+00:00,SELL,TWO,7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump,PULLBACK,5614.657004,0.0023556544527026453,13.2262,0.1198,1.057,Phantom swap via Whirlpool: live quote after 4.1s delay,-0.2783,Time stop: 15 min held; +0.1%
 2026-12-20T19:14:12+00:00,SELL,three,FeMbDoX7R1Psc4GEcvJdsbNbZA3bfztcyDCatJVJpump,BURST,19478.926587,0.0006589038205748993,12.8347,0.0644,0.157,pump.fun app swap via Pump.fun Amm: live quote after 2.8s delay,-0.6816,Time stop: 12 min held; -2.2%
 2026-12-20T19:05:04+00:00,BUY,TWO,7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump,PULLBACK,5614.657004,0.0024008590357422715,13.5045,0.0851,1.335,pump.fun app swap via Pump.fun Amm: live quote after 5.8s delay,,Up 7% this hour; pulled back 4.0% from its 10-min high and turning up (+0.5% in 1 min); 1.06 buys per sell.
