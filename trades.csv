@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-20T22:07:32+00:00,SELL,neet,Ce2gx9KGXJ6C9Mp5b5x1sn9Mg87JwEbrQby4Zqo3pump,VOLSPIKE,514.906115,0.025138813274530738,12.9441,0.1173,0.0,Phantom swap via Meteora DLMM > Whirlpool > BisonFi: live quote after 2.4s delay,-0.3621,Time stop: 15 min held; -0.7%
 2026-12-20T21:58:03+00:00,BUY,NYAN,9BVn3Y8tPghbnGuuuxoj2mGekqgSQV1M7nALF7brpump,TREND,23507.487351,0.000564926391384598,13.2862,0.066,0.126,pump.fun app swap via Pump.fun Amm: live quote after 4.7s delay,,Steady climber: +18% this hour; +26% over 6 h; +1.8% in 3 min; 2.80 buys per sell.
 2026-12-20T21:51:59+00:00,BUY,neet,Ce2gx9KGXJ6C9Mp5b5x1sn9Mg87JwEbrQby4Zqo3pump,VOLSPIKE,514.906115,0.025829951537319762,13.3062,0.1193,0.0,Phantom swap via Raydium CLMM: live quote after 2.2s delay,,5-min volume 5.4x its 6-hour pace while price moved only -0.7% in 3 min; 3.00 buys per sell.
 2026-12-20T21:18:05+00:00,SELL,JOB,9Pq7aLAbhDG2tTnS22cm6kuysZVcZpLFE368HWuypump,BURST,9762.085931,0.0014330813869716601,13.9899,0.0696,1.09,pump.fun app swap via Pump.fun Amm: live quote after 4.6s delay,0.7236,Take-profit at +7.4%
