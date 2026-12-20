@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-20T18:18:26+00:00,SELL,SAKURA ,EWiVNxCqNatzV2paBHyfKUwGLnk7WKs9uZTA5jkTpump,PULLBACK,19087.798355,0.0007085042811362221,13.5238,0.0675,0.26,pump.fun app swap via Pump.fun Amm: live quote after 2.4s delay,-0.0225,Stop hit at 0.0007103 (stop 0.000710696; +2.9% from entry)
 2026-12-20T18:09:14+00:00,SELL,TWO,7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump,TREND,5908.798672,0.002194819928541003,12.9687,0.1175,0.541,Phantom swap via Whirlpool: live quote after 4.4s delay,-0.6376,Time stop: 15 min held; -3.0%
 2026-12-20T18:08:25+00:00,SELL,OTC,MukLDtJ8Cx9DxLbeyLRSWPSposTMWuwHANbuaudpump,BURST,9045.167595,0.0014434819979189718,13.0565,0.0653,1.829,pump.fun app swap via Pump.fun Amm: live quote after 3.0s delay,-0.5098,Time stop: 12 min held; -0.3%
 2026-12-20T18:06:44+00:00,BUY,SAKURA ,EWiVNxCqNatzV2paBHyfKUwGLnk7WKs9uZTA5jkTpump,PULLBACK,19087.798355,0.0007093536796651236,13.5463,0.0672,1.896,pump.fun app swap via Pump.fun Amm: live quote after 3.1s delay,,Up 65% this hour; pulled back 8.2% from its 10-min high and turning up (+1.2% in 1 min); 1.96 buys per sell.
