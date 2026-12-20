@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-20T12:34:34+00:00,SELL,three,FeMbDoX7R1Psc4GEcvJdsbNbZA3bfztcyDCatJVJpump,BURST,16532.416067,0.0008348867542321196,13.8027,0.0687,0.0,pump.fun app swap via Pump.fun Amm: live quote after 4.5s delay,0.0164,Time stop: 12 min held; +3.2%
 2026-12-20T12:21:59+00:00,BUY,three,FeMbDoX7R1Psc4GEcvJdsbNbZA3bfztcyDCatJVJpump,BURST,16532.416067,0.0008335139851221632,13.7863,0.1234,1.684,Phantom swap via Whirlpool: live quote after 2.4s delay,,3-min push +1.6% and still rising (+1.4% in 1 min); 2.89 buys per sell; 5-min volume 1.5x the hour's pace.
 2026-12-20T11:50:34+00:00,SELL,CLAUDIA,2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM,VOLSPIKE,1268.008898,0.010531928872055611,13.3546,0.1208,0.075,Phantom swap via Meteora DLMM > Deriverse > BisonFi: live quote after 4.6s delay,-0.5417,Time stop: 15 min held; -1.5%
 2026-12-20T11:47:35+00:00,SELL,INSTAR,9pxxZhzPLxn8ANm5oYd5zeMMBnW6K6uLWqHTTwGCpump,TREND,14635.419266,0.0008624294623552623,12.622,0.1145,1.384,Phantom swap via Whirlpool: live quote after 5.3s delay,-1.2462,Stop hit at 0.0008737 (stop 0.000904224; -7.2% from entry)
