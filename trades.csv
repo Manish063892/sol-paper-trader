@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-20T09:20:25+00:00,SELL,INSTAR,9pxxZhzPLxn8ANm5oYd5zeMMBnW6K6uLWqHTTwGCpump,PULLBACK,14464.37257,0.001053164800029466,15.2334,0.1369,0.0,Phantom swap via Whirlpool: live quote after 3.0s delay,1.1371,Take-profit at +9.4%
 2026-12-20T09:14:51+00:00,BUY,INSTAR,9pxxZhzPLxn8ANm5oYd5zeMMBnW6K6uLWqHTTwGCpump,PULLBACK,14464.37257,0.0009741176073600954,14.0963,0.126,1.448,Phantom swap via Whirlpool: live quote after 3.5s delay,,Up 6% this hour; pulled back 3.5% from its 10-min high and turning up (+0.3% in 1 min); 1.42 buys per sell.
 2026-12-20T08:57:39+00:00,SELL,WAVE,5V9ATsr78UaZzGxyhvifduHAUuxTmfG3mMLB7ghwpump,PULLBACK,8537.132468,0.001685454381438631,14.3889,0.0713,1.046,pump.fun app swap via Pump.fun Amm: live quote after 5.5s delay,0.3527,Time stop: 15 min held; +4.4%
 2026-12-20T08:51:25+00:00,SELL,OTC,MukLDtJ8Cx9DxLbeyLRSWPSposTMWuwHANbuaudpump,TREND,7217.112137,0.0019066818256701448,13.7607,0.1308,1.821,Phantom swap via Meteora DLMM: live quote after 3.9s delay,-0.3255,Time stop: 15 min held; -0.7%
