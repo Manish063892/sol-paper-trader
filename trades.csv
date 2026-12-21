@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-21T03:39:12+00:00,SELL,MISANTHROPIC,BRCgfoHZxkqcayiL9BBCmPZp7sGCYRWJMBg5xKehpump,PULLBACK,23329.541745,0.0005423888382112312,12.6537,0.0634,0.927,pump.fun app swap via Pump.fun Amm: live quote after 2.7s delay,-0.4425,Take-profit at +10.6%
 2026-12-21T03:29:34+00:00,SELL,testicle,4TyZGqRLG3VcHTGMcLBoPUmqYitMVojXinAmkL8xpump,VOLSPIKE,53002.129884,0.00023777708010904147,12.6027,0.0632,0.145,pump.fun app swap via Pump.fun Amm: live quote after 3.2s delay,-0.5235,Time stop: 15 min held; +1.5%
 2026-12-21T03:16:24+00:00,BUY,MISANTHROPIC,BRCgfoHZxkqcayiL9BBCmPZp7sGCYRWJMBg5xKehpump,PULLBACK,23329.541745,0.0005610911754224597,13.0962,0.0651,0.876,pump.fun app swap via Pump.fun Amm: live quote after 3.4s delay,,Up 42% this hour; pulled back 8.6% from its 10-min high and turning up (+0.6% in 1 min); 1.39 buys per sell.
 2026-12-21T03:16:18+00:00,SELL,three,FeMbDoX7R1Psc4GEcvJdsbNbZA3bfztcyDCatJVJpump,BURST,19362.090133,0.0006596355983491276,12.7719,0.064,0.0,pump.fun app swap via Pump.fun Amm: live quote after 5.0s delay,-0.3643,Time stop: 13 min held; -1.6%
