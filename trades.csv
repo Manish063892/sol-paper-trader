@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-21T12:52:51+00:00,BUY,Cheese,5kMez1eEsZ8FVTaukwrn2vyuGLEXGBCpfK5SRkqPpump,BURST,14520.195261,0.0008863517169769627,12.876,0.1154,0.803,Phantom swap via Whirlpool: live quote after 3.3s delay,,3-min push +3.9% and still rising (+3.9% in 1 min); 2.04 buys per sell; 5-min volume 1.6x the hour's pace.
 2026-12-21T12:39:20+00:00,SELL,Rings,65iH8k736QNhuUHm1tt8X7yJXpJ517HPPq8BrVdwring,TREND,3303.204046,0.0034145733178966545,11.279,0.1028,1.867,Phantom swap via Whirlpool: live quote after 2.7s delay,-1.677,Stop hit at 0.003493 (stop 0.00391755; -8.4% from entry)
 2026-12-21T12:21:40+00:00,BUY,Rings,65iH8k736QNhuUHm1tt8X7yJXpJ517HPPq8BrVdwring,TREND,3303.204046,0.003920435982486531,12.9561,0.1161,0.0,Phantom swap via Whirlpool: live quote after 6.0s delay,,Steady climber: +7% this hour; +31% over 6 h; +1.6% in 3 min; 1.50 buys per sell.
 2026-12-21T11:53:04+00:00,SELL,Rings,65iH8k736QNhuUHm1tt8X7yJXpJ517HPPq8BrVdwring,VOLSPIKE,3629.876394,0.003552114990267486,12.8937,0.1167,2.52,Phantom swap via Whirlpool: live quote after 5.4s delay,-0.0723,Time stop: 15 min held; +6.0%
