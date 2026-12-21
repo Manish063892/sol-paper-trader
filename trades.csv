@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-21T02:45:20+00:00,BUY,INSTAR,9pxxZhzPLxn8ANm5oYd5zeMMBnW6K6uLWqHTTwGCpump,TREND,16845.435645,0.0007800332550966175,13.1462,0.1179,1.177,Phantom swap via Whirlpool: live quote after 2.7s delay,,Steady climber: +11% this hour; +5% over 6 h; +2.6% in 3 min; 1.41 buys per sell.
 2026-12-21T01:35:25+00:00,SELL,mihao,4CxjZyMNoF1p6eXHXHv1TWpS2X47CuUmLwtGe18spump,VOLSPIKE,3420.829433,0.0037792365368192714,12.9281,0.1171,0.0,Phantom swap via Meteora DLMM: live quote after 3.8s delay,-0.2281,Time stop: 16 min held; +2.4%
 2026-12-21T01:19:26+00:00,BUY,mihao,4CxjZyMNoF1p6eXHXHv1TWpS2X47CuUmLwtGe18spump,VOLSPIKE,3420.829433,0.003844096952888972,13.1562,0.1179,0.126,Phantom swap via Meteora DLMM: live quote after 3.1s delay,,5-min volume 17.2x its 6-hour pace while price moved only -1.9% in 3 min; 5.70 buys per sell.
 2026-12-20T23:44:24+00:00,SELL,SAKURA ,EWiVNxCqNatzV2paBHyfKUwGLnk7WKs9uZTA5jkTpump,BURST,22926.937754,0.0005793853308471436,13.2835,0.0663,0.934,pump.fun app swap via Pump.fun Amm: live quote after 2.1s delay,0.1273,Time stop: 12 min held; -0.5%
