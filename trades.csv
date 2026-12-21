@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-21T12:39:20+00:00,SELL,Rings,65iH8k736QNhuUHm1tt8X7yJXpJ517HPPq8BrVdwring,TREND,3303.204046,0.0034145733178966545,11.279,0.1028,1.867,Phantom swap via Whirlpool: live quote after 2.7s delay,-1.677,Stop hit at 0.003493 (stop 0.00391755; -8.4% from entry)
 2026-12-21T12:21:40+00:00,BUY,Rings,65iH8k736QNhuUHm1tt8X7yJXpJ517HPPq8BrVdwring,TREND,3303.204046,0.003920435982486531,12.9561,0.1161,0.0,Phantom swap via Whirlpool: live quote after 6.0s delay,,Steady climber: +7% this hour; +31% over 6 h; +1.6% in 3 min; 1.50 buys per sell.
 2026-12-21T11:53:04+00:00,SELL,Rings,65iH8k736QNhuUHm1tt8X7yJXpJ517HPPq8BrVdwring,VOLSPIKE,3629.876394,0.003552114990267486,12.8937,0.1167,2.52,Phantom swap via Whirlpool: live quote after 5.4s delay,-0.0723,Time stop: 15 min held; +6.0%
 2026-12-21T11:37:58+00:00,BUY,Rings,65iH8k736QNhuUHm1tt8X7yJXpJ517HPPq8BrVdwring,VOLSPIKE,3629.876394,0.003570369509613482,12.9661,0.1162,3.137,Phantom swap via Whirlpool: live quote after 4.3s delay,,5-min volume 5.1x its 6-hour pace while price moved only +0.0% in 3 min; 23.67 buys per sell.
