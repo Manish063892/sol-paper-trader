@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-21T19:56:28+00:00,SELL,SOLC,9Dhqtqn6CbMobNBcEZVDD6MUNJjsxdx4RNrtKWAUSoLC,TREND,7284.366265,0.0015808654286392132,11.5156,0.1048,0.0,Phantom swap via Meteora DLMM Pro: live quote after 2.0s delay,-1.1304,Stop hit at 0.001605 (stop 0.00163685; -6.8% from entry)
 2026-12-21T19:53:52+00:00,BUY,SOLC,9Dhqtqn6CbMobNBcEZVDD6MUNJjsxdx4RNrtKWAUSoLC,TREND,7284.366265,0.0017352230158999209,12.646,0.1134,0.402,Phantom swap via Pump.fun Amm: live quote after 3.1s delay,,Steady climber: +18% this hour; +109% over 6 h; +1.5% in 3 min; 1.64 buys per sell.
 2026-12-21T19:44:00+00:00,SELL,TWO,7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump,VOLSPIKE,6673.119031,0.0019519883867761686,13.0259,0.1319,0.0,Phantom swap via Whirlpool: live quote after 5.8s delay,0.4113,Time stop: 15 min held; +5.3%
 2026-12-21T19:41:11+00:00,SELL,SOLC,9Dhqtqn6CbMobNBcEZVDD6MUNJjsxdx4RNrtKWAUSoLC,PULLBACK,8110.079945,0.001643399880040894,13.3281,0.1203,0.33,Phantom swap via Whirlpool: live quote after 4.9s delay,0.7321,Take-profit at +9.1%
