@@ -1,4 +1,5 @@
 time,side,symbol,mint,strategy,qty,price_usd,usd,fee_usd,impact_pct,method,pnl_usd,reason
+2026-12-21T20:56:23+00:00,SELL,CLAUDIA,2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM,VOLSPIKE,1236.142056,0.0096303088022636,11.9044,0.151,0.568,Phantom swap via Pump.fun Amm: live quote after 3.9s delay,-0.4815,Time stop: 15 min held; -1.5%
 2026-12-21T20:47:07+00:00,SELL,neet,Ce2gx9KGXJ6C9Mp5b5x1sn9Mg87JwEbrQby4Zqo3pump,VOLSPIKE,513.959,0.02613472802606579,13.4322,0.1212,0.235,Phantom swap via Raydium CLMM > PancakeSwap: live quote after 2.8s delay,1.0862,Take-profit at +11.9%
 2026-12-21T20:46:19+00:00,SELL,testicle,4TyZGqRLG3VcHTGMcLBoPUmqYitMVojXinAmkL8xpump,TREND,27174.360067,0.00047460498694899974,12.8971,0.3441,0.006,pump.fun app swap via Pump.fun Amm: live quote after 4.8s delay,0.4211,Take-profit at +9.3%
 2026-12-21T20:41:16+00:00,BUY,CLAUDIA,2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM,VOLSPIKE,1236.142056,0.010015030185095378,12.386,0.1112,0.0,Phantom swap via Meteora DLMM: live quote after 5.2s delay,,5-min volume 7.0x its 6-hour pace while price moved only -0.1% in 3 min; 1.83 buys per sell.
